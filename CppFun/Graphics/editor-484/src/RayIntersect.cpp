@@ -51,16 +51,16 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
   //
   // Watch the degenerate case: a flat box (a floor, any planar mesh) has
   // zero extent on one axis, so tMin == tMax exactly on that slab.
-  (void)r;
-  (void)invDir;
-  (void)tMin;
-  (void)tMax;
+
   return true; // "everything hits every box" -- correct but useless: the
                // tree still returns right answers, just at brute-force speed
 }
 
 // ------------------------------------------------------------ triangle ----
 
+// References
+// https://scratchapixel.com/lessons/3d-basic-rendering/ray-tracing-rendering-a-triangle/moller-trumbore-ray-triangle-intersection.html
+//    - triple-product
 bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
                        float tMax, float &tOut, float &uOut, float &vOut) {
   // TODO(bvh): Moller-Trumbore ray/triangle intersection
@@ -75,13 +75,22 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   //
   // Do NOT cull backfaces: refraction has to hit the far side of a closed
   // mesh from the inside, so a negative determinant is a legitimate hit.
-  (void)tri;
-  (void)ray;
-  (void)tMin;
-  (void)tMax;
-  (void)tOut;
-  (void)uOut;
-  (void)vOut;
+
+  // Perform triple-product to find determinant for triangle and ray.
+  glm::vec3 const v0v1 = tri.v1 - tri.v0;
+  glm::vec3 const v0v2 = tri.v2 - tri.v0;
+  glm::vec3 const cross = glm::cross(v0v2, v0v1);
+
+  float const det = glm::dot(cross, ray.direction);
+  float const epsilon = 1e-8;
+  // ray is parallel to triangle plane.
+  if (det < epsilon && det > -epsilon) {
+    return false;
+  }
+
+  float const inverseDet = det;
+  
+
   return false;
 }
 
