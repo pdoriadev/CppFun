@@ -55,9 +55,14 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
   // zero extent on one axis, so tMin == tMax exactly on that slab.
 
   for (int i = 0; i < 3; ++i) {
-    t1 = 
+    float const minTest = (mn[i] - r.origin[i]) * invDir[i];
+    float const maxTest = (mx[i] - r.origin[i]) * invDir[i];
+ 
+    tMin = glm::max(glm::min(minTest, tMin), glm::min(maxTest, tMin)); // max of possible mins
+    tMax = glm::min(glm::max(minTest, tMax), glm::max(maxTest, tMax)); // min of possible maxs
   }
 
+  return tMin < tMax;
 
 /*  glm::vec3 rayMax = r.origin + r.direction * tMax;
   glm::vec3 rayMin = r.origin + r.direction * tMin;
@@ -70,9 +75,7 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
   if (mx.y < rayMax.y) return false;
   if (mx.z < rayMax.z) return false;
 */
- 
-
-  return true; // "everything hits every box" -- correct but useless: the
+//  return true; // "everything hits every box" -- correct but useless: the
                // tree still returns right answers, just at brute-force speed
 }
 
