@@ -41,6 +41,8 @@
 
 // ---------------------------------------------------------------- AABB ----
 
+// References
+// https://tavianator.com/2022/ray_box_boundary.html - slab test walkthrough
 bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
                      float tMax) const {
   // TODO(bvh): the slab test -- does this ray cross this box
@@ -52,6 +54,24 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
   // Watch the degenerate case: a flat box (a floor, any planar mesh) has
   // zero extent on one axis, so tMin == tMax exactly on that slab.
 
+  for (int i = 0; i < 3; ++i) {
+    t1 = 
+  }
+
+
+/*  glm::vec3 rayMax = r.origin + r.direction * tMax;
+  glm::vec3 rayMin = r.origin + r.direction * tMin;
+
+  if (mn.x > rayMin.x) return false;
+  if (mn.y > rayMin.y) return false;
+  if (mn.z > rayMin.z) return false;
+
+  if (mx.x < rayMax.x) return false;
+  if (mx.y < rayMax.y) return false;
+  if (mx.z < rayMax.z) return false;
+*/
+ 
+
   return true; // "everything hits every box" -- correct but useless: the
                // tree still returns right answers, just at brute-force speed
 }
@@ -62,6 +82,7 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
 // https://scratchapixel.com/lessons/3d-basic-rendering/ray-tracing-rendering-a-triangle/moller-trumbore-ray-triangle-intersection.html
 //    - triple-product
 // Möller Trumbore Ray Triangle Intersection Explained - https://youtu.be/fK1RPmF_zjQ?si=QAS_3CuXFuZP8BEp
+//    - Commented Code Reference - https://github.com/matts-dev/OpenGL-4.X-Demos/blob/master/OpenGL4/OpenGL4/src/video_examples/ConcreteClasses/ray_triangle_intersection_video.cpp
 //    - cramer rule explanation 
 //    - Parameterization of ray and triangle vector
 //      O - V0 = -tD + u(V1 - V0) + v(V2 - V0)
