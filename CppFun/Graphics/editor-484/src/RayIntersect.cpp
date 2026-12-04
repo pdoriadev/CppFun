@@ -61,6 +61,10 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
 // References
 // https://scratchapixel.com/lessons/3d-basic-rendering/ray-tracing-rendering-a-triangle/moller-trumbore-ray-triangle-intersection.html
 //    - triple-product
+// Möller Trumbore Ray Triangle Intersection Explained - https://youtu.be/fK1RPmF_zjQ?si=QAS_3CuXFuZP8BEp
+//    - cramer rule explanation 
+//    - Paramaterization of ray and triangle vector
+//    - O - V0 = -tD + u(V1 - V0) + v(V2 - V0)
 bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
                        float tMax, float &tOut, float &uOut, float &vOut) {
   // TODO(bvh): Moller-Trumbore ray/triangle intersection
@@ -79,16 +83,22 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   // Perform triple-product to find determinant for triangle and ray.
   glm::vec3 const v0v1 = tri.v1 - tri.v0;
   glm::vec3 const v0v2 = tri.v2 - tri.v0;
-  glm::vec3 const cross = glm::cross(v0v2, v0v1);
+  glm::vec3 const cross_edges = glm::cross(v0v2, v0v1);
+  float const det = glm::dot(cross_edges, ray.direction);
 
-  float const det = glm::dot(cross, ray.direction);
   float const epsilon = 1e-8;
-  // ray is parallel to triangle plane.
+  // ray is parallel to triangle plane. Possible infinite solutions. 
   if (det < epsilon && det > -epsilon) {
     return false;
   }
 
-  float const inverseDet = det;
+  float const inverseDet = 1 / det;
+  glm::vec3 const v0rayOrigin = ray.origin - tri.v0;
+  float const uBary = glm::dot(cross_edges, v0rayOrigin) * inverseDet;
+  if (uBary < 0 || uBary > 1) {
+    return false; // exit early. u and v must be between 0 and 1, inclusive. 
+  }
+
   
 
   return false;
