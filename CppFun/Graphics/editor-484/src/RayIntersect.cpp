@@ -63,8 +63,10 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
 //    - triple-product
 // Möller Trumbore Ray Triangle Intersection Explained - https://youtu.be/fK1RPmF_zjQ?si=QAS_3CuXFuZP8BEp
 //    - cramer rule explanation 
-//    - Paramaterization of ray and triangle vector
-//    - O - V0 = -tD + u(V1 - V0) + v(V2 - V0)
+//    - Parameterization of ray and triangle vector
+//      O - V0 = -tD + u(V1 - V0) + v(V2 - V0)
+//      rayOrigin - triOrigin = -t*rayDirection + u*(edge1) + v*(edge2)
+//
 bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
                        float tMax, float &tOut, float &uOut, float &vOut) {
   // TODO(bvh): Moller-Trumbore ray/triangle intersection
@@ -80,28 +82,55 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   // Do NOT cull backfaces: refraction has to hit the far side of a closed
   // mesh from the inside, so a negative determinant is a legitimate hit.
 
+  // 1. Setup vectors. Check for ray parallel to triangle plane. 
+ 
+  glm::vec3 const edge1 = tri.v1 - tri.v0;
+  glm::vec3 const edge2 = tri.v2 - tri.v0;
   // Perform triple-product to find determinant for triangle and ray.
-  glm::vec3 const v0v1 = tri.v1 - tri.v0;
-  glm::vec3 const v0v2 = tri.v2 - tri.v0;
-  glm::vec3 const cross_edges = glm::cross(v0v2, v0v1);
+  glm::vec3 const cross_edges = glm::cross(edge2, edge1);
   float const det = glm::dot(cross_edges, ray.direction);
 
   float const epsilon = 1e-8;
-  // ray is parallel to triangle plane. Possible infinite solutions. 
   if (det < epsilon && det > -epsilon) {
-    return false;
+    return false; // ray is parallel to triangle plane. Possible infinite solutions. 
   }
+
+  // 2. Compute determinant ratios u and v. t = 1 - u - v.
 
   float const inverseDet = 1 / det;
   glm::vec3 const v0rayOrigin = ray.origin - tri.v0;
-  float const uBary = glm::dot(cross_edges, v0rayOrigin) * inverseDet;
+  glm::vec3 const cross_inverseRay_triOriginToRayOrigin = glm::cross(-ray.direction, v0rayOrigin); 
+ 
+  // Perform triple-product to find determinant with regards to -ray.direction and edge1.
+  float const uBary = glm::dot(cross_inverseRay_triOriginToRayOrigin, edge1) * inverseDet;
   if (uBary < 0 || uBary > 1) {
-    return false; // exit early. u and v must be between 0 and 1, inclusive. 
+    return false; // outside triangle.
   }
 
-  
+  // Perform triple-product to find determinant with regards to -ray.direction and edge2.
+  float const vBary = glm::dot(cross_inverseRay_triOriginToRayOrigin, edge2) * inverseDet;
+  if (vBary < 0 || vBary > 1) {
+    return false; // outside triangle.
+  }
 
-  return false;
+  // 3. Compute and check for valid t. 
+
+  if (uBary + vBary > 1) {
+    return false; // outside triangle.
+  }
+
+  float const tBary = 1 - uBary - vBary;
+  if (tBary < tMin || tBary > tMax) {
+    return false; // lower than clip distance or greater than far distance. 
+  }
+
+  // 4. Ray has hit triangle. Return hit data.
+
+  tOut = tBary;
+  uOut = uBary;
+  vOut = vBary;
+
+  return true;
 }
 
 // ----------------------------------------------------------------- BVH ----
