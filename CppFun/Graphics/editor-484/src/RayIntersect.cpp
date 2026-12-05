@@ -184,12 +184,50 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
   // Returning one big leaf (start, count, no recursion) is a legal BVH and
   // renders correctly -- just at brute-force speed. Start there, confirm
   // the image is right, then make it a tree.
-  (void)tris;
-  (void)depth;
+
+  // 1. Build a node
+ 
+  // 1a. Construct AABB. For tri?? Or all tris???
+/*  Node n = Node();
+  n.box.mn = glm::vec3(INFINITY, INFINITY, INFINITY);
+  n.box.mx = glm::vec3(-INFINITY, -INFINITY, -INFINITY);
+*/
+
+/*
+  // get tri. go through each component of each position vector in tri.
+  for (int i = 0; i < tris.size(); ++i) {   // tri index
+    for (int c = 0; c < 3; ++c) {           // component index
+      for (int v = 0; v < 3; ++v) {         // vector index
+        glm::vec3 activeVec;
+        switch (v) {
+          case 0 : activeVec = tris.at(i).v0;
+          case 1 : activeVec = tris.at(i).v1;
+          case 2 : activeVec = tris.at(i).v2;
+          default : return 0; // INVALID INDEX.
+        }
+
+        if (activeVec[c] < n.box.mn[c]) { n.box.mn[c] = activeVec[c]; }
+        if (activeVec[c] > n.box.mx[c]) { n.box.mx[c] = activeVec[c]; }
+      }
+    }
+  }
+
+  for (int c = 0; c < 3; ++c) {
+    if (n.box.mn[c] > n.box.mx[c]) {
+      return false; // INVALID AABB
+    }
+  }
+*/
+  // -  AABB
+  // -  if leaf node, assign start. But what is it? It's the tri's index? probably
+  // -  if internal node, count = 0. what is count for then??? Is it a leaf's index in the node's array?
+  // -  parallel indices array? Nodes. Indices.
+
   int nodeIndex = static_cast<int>(nodes.size());
   nodes.push_back(Node());
   nodes[nodeIndex].start = start;
   nodes[nodeIndex].count = count;
+
   return nodeIndex;
 }
 
