@@ -57,26 +57,20 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
   for (int i = 0; i < 3; ++i) {
     float const minTest = (mn[i] - r.origin[i]) * invDir[i];
     float const maxTest = (mx[i] - r.origin[i]) * invDir[i];
- 
-    tMin = glm::max(glm::min(minTest, tMin), glm::min(maxTest, tMin)); // max of possible mins
-    tMax = glm::min(glm::max(minTest, tMax), glm::max(maxTest, tMax)); // min of possible maxs
+
+    // max of possible mins
+    tMin = glm::max(glm::min(minTest, tMin), glm::min(maxTest, tMin));
+    // min of possible maxs
+    tMax = glm::min(glm::max(minTest, tMax), glm::max(maxTest, tMax));
   }
 
+  // box is flat.
+  if (glm::abs(tMax - tMin) < 1e-6) { 
+    return false;
+  }
+
+  // if the max min is greater than the min max, returns false;
   return tMin < tMax;
-
-/*  glm::vec3 rayMax = r.origin + r.direction * tMax;
-  glm::vec3 rayMin = r.origin + r.direction * tMin;
-
-  if (mn.x > rayMin.x) return false;
-  if (mn.y > rayMin.y) return false;
-  if (mn.z > rayMin.z) return false;
-
-  if (mx.x < rayMax.x) return false;
-  if (mx.y < rayMax.y) return false;
-  if (mx.z < rayMax.z) return false;
-*/
-//  return true; // "everything hits every box" -- correct but useless: the
-               // tree still returns right answers, just at brute-force speed
 }
 
 // ------------------------------------------------------------ triangle ----
@@ -106,48 +100,55 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   // Do NOT cull backfaces: refraction has to hit the far side of a closed
   // mesh from the inside, so a negative determinant is a legitimate hit.
 
-  // 1. Setup vectors. Check for ray parallel to triangle plane. 
+  ///////////////////////////////////////////////////////////////////////////
+  // 1. Setup vectors. Check for parallel ray case.
  
   glm::vec3 const edge1 = tri.v1 - tri.v0;
   glm::vec3 const edge2 = tri.v2 - tri.v0;
+
   // Perform triple-product to find determinant for triangle and ray.
   glm::vec3 const cross_edges = glm::cross(edge2, edge1);
   float const det = glm::dot(cross_edges, ray.direction);
 
+  // parallel ray check. ray is parallel to triangle plane. Possible infinite solutions. 
   float const epsilon = 1e-8;
   if (det < epsilon && det > -epsilon) {
-    return false; // ray is parallel to triangle plane. Possible infinite solutions. 
+    return false; 
   }
 
+  ///////////////////////////////////////////////////////////////////////////
   // 2. Compute determinant ratios u and v. t = 1 - u - v.
 
   float const inverseDet = 1 / det;
   glm::vec3 const v0rayOrigin = ray.origin - tri.v0;
   glm::vec3 const cross_inverseRay_triOriginToRayOrigin = glm::cross(-ray.direction, v0rayOrigin); 
  
-  // Perform triple-product to find determinant with regards to -ray.direction and edge1.
+  // uBary. Perform triple-product to find determinant with regards to -ray.direction and edge1.
   float const uBary = glm::dot(cross_inverseRay_triOriginToRayOrigin, edge1) * inverseDet;
   if (uBary < 0 || uBary > 1) {
     return false; // outside triangle.
   }
 
-  // Perform triple-product to find determinant with regards to -ray.direction and edge2.
+  // vBary. Perform triple-product to find determinant with regards to -ray.direction and edge2.
   float const vBary = glm::dot(cross_inverseRay_triOriginToRayOrigin, edge2) * inverseDet;
   if (vBary < 0 || vBary > 1) {
     return false; // outside triangle.
   }
 
-  // 3. Compute and check for valid t. 
+  ///////////////////////////////////////////////////////////////////////////
+  // 3. Check for valid t. Check t is within [tMin, tMax]
 
+  // ray intersects outside triangle.
   if (uBary + vBary > 1) {
-    return false; // outside triangle.
+    return false;
   }
 
   float const tBary = 1 - uBary - vBary;
-  if (tBary < tMin || tBary > tMax) {
+  if (tBary <= tMin || tBary >= tMax) {
     return false; // lower than clip distance or greater than far distance. 
   }
 
+  ///////////////////////////////////////////////////////////////////////////
   // 4. Ray has hit triangle. Return hit data.
 
   tOut = tBary;
