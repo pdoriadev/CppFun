@@ -37,6 +37,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 
 // ---------------------------------------------------------------- AABB ----
@@ -186,48 +187,51 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
   // renders correctly -- just at brute-force speed. Start there, confirm
   // the image is right, then make it a tree.
 
-  // 1. Build a node
- 
-  // 1a. Construct AABB. For tri?? Or all tris???
-/*  Node n = Node();
-  n.box.mn = glm::vec3(INFINITY, INFINITY, INFINITY);
-  n.box.mx = glm::vec3(-INFINITY, -INFINITY, -INFINITY);
-*/
+  //////////////////////////////////////////////////////////////////////////
+  // brute force implementation. One leaf. No recursion. 
 
-/*
+  // 0. push a new node to the nodes vector and cache the new node's index.
+
+  nodes.push_back(Node());
+  int nodeIndex = nodes.size();
+
+  // 1. constrct AABB box for node.
+
   // get tri. go through each component of each position vector in tri.
+  nodes.at(nodeIndex).box.mn = glm::vec3(INFINITY, INFINITY, INFINITY);
+  nodes.at(nodeIndex).box.mx = glm::vec3(-INFINITY, -INFINITY, -INFINITY);
   for (int i = 0; i < tris.size(); ++i) {   // tri index
-    for (int c = 0; c < 3; ++c) {           // component index
-      for (int v = 0; v < 3; ++v) {         // vector index
-        glm::vec3 activeVec;
-        switch (v) {
-          case 0 : activeVec = tris.at(i).v0;
-          case 1 : activeVec = tris.at(i).v1;
-          case 2 : activeVec = tris.at(i).v2;
-          default : return 0; // INVALID INDEX.
-        }
+    for (int v = 0; v < 3; ++v) {           // component index
+      glm::vec3 selectedVec;
+      switch (v) {
+        case 0 : selectedVec = tris.at(i).v0;
+        case 1 : selectedVec = tris.at(i).v1;
+        case 2 : selectedVec = tris.at(i).v2;
+        default : return 0; // INVALID INDEX.
+      }
 
-        if (activeVec[c] < n.box.mn[c]) { n.box.mn[c] = activeVec[c]; }
-        if (activeVec[c] > n.box.mx[c]) { n.box.mx[c] = activeVec[c]; }
+      // find min and max x, y, and z
+      for (int c = 0; c < 3; ++c) {
+        nodes.at(nodeIndex).box.mn[c] = glm::min(nodes.at(nodeIndex).box.mn[c], selectedVec[c]);
+        nodes.at(nodeIndex).box.mx[c] = glm::max(nodes.at(nodeIndex).box.mx[c], selectedVec[c]);
       }
     }
   }
 
+  // check AABB box is valid
   for (int c = 0; c < 3; ++c) {
-    if (n.box.mn[c] > n.box.mx[c]) {
+    if (nodes.at(nodeIndex).box.mn[c] > nodes.at(nodeIndex).box.mx[c]) {
       return false; // INVALID AABB
     }
   }
-*/
-  // -  AABB
-  // -  if leaf node, assign start. But what is it? It's the tri's index? probably
-  // -  if internal node, count = 0. what is count for then??? Is it a leaf's index in the node's array?
-  // -  parallel indices array? Nodes. Indices.
 
-  int nodeIndex = static_cast<int>(nodes.size());
-  nodes.push_back(Node());
-  nodes[nodeIndex].start = start;
-  nodes[nodeIndex].count = count;
+  // 2. Add all tris to this leaf node.
+
+  nodes.at(nodeIndex).start = 0;
+  nodes.at(nodeIndex).count = indices.size();
+  for (int i = 0; i < tris.size(); ++i) {
+    indices.push_back(i);
+  }
 
   return nodeIndex;
 }
@@ -251,11 +255,38 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   //
   // Precompute invDir = 1/direction once per ray -- AABB::intersect expects
   // it, and recomputing per node puts three divisions in the hot loop.
-  (void)tris;
-  (void)ray;
-  (void)tMin;
-  (void)tMax;
-  (void)out;
+  
+  /*
+   * Traverse the tree by starting at the root at index 0, then doing
+   * a box intersect.
+   *    If it doesn't intersect, return false. 
+   *    If it intersects, traverse the left side of the tree. 
+   *      If no hit, go one level back up and go right. if not hit right, then THIS SHOUDLN'T HAPPEN
+   *      If reach leaf, and find a triangle hit, then return that hit.
+   * Tree traversal
+   *  - currentNodeIndex = 0;
+   *  - nodes.at(currentNodeIndex).left, right, or start to go up, left, or right.
+   *
+   *
+   * What I dont' know
+   *  - Are tMin and tMax pre-assigned? Are they updated? What are they for? I guess I'm 
+   *      passing them into the intersect functions, and those functions need to account for those.
+   *      They override the param values right now. 
+   *
+   *  - test against nearest hit so far. Where am I getting this? It's not tMin.
+   *      AABB::intersect() returns true or false - not any hit data. 
+   *      Maybe it's based on the centroid of the given box????
+   *        I would need to compute the hit? right? that makes sense for a split, but that's not
+   *        what we're doing here, right? Maybe this is just for the triangles? I can
+   *        get the tri's data because I have the tris vector and indices vector. 
+   *        intersectTriangle() returns the barycentric hit data. 
+   *
+   *      I'm not sure how to test the tMin/max here. Seems like I'd have to reproduce
+   *      functionality in triangleIntersect() and AABB::intersect(). 
+  */
+
+  out.hit;
+
   return false;
 }
 
