@@ -291,6 +291,7 @@ int BVH::buildRecursive_non_brute_force (const std::vector<RayTriangle> &tris, i
   // 2. Partition
 
   int const axis = nodes.at(nodeIndex).box.largestAxis();
+
   auto partitionByLargestAxis  = [&tris, axis](int const a, int const b) {
     float const ca = (tris[a].v0[axis] + tris[a].v1[axis] + tris[a].v2[axis]) / 3.0f;
     float const cb = (tris[b].v0[axis] + tris[b].v1[axis] + tris[b].v2[axis]) / 3.0f;
@@ -299,6 +300,7 @@ int BVH::buildRecursive_non_brute_force (const std::vector<RayTriangle> &tris, i
 
   // Sort tri indices based on box's largest axis. Use lambda.
   int const mid = (int)((start+count) * 0.5); // avoids division.
+  // https://en.cppreference.com/cpp/algorithm/nth_element
   std::nth_element(indices.begin() + start, 
                    indices.begin() + mid,
                    indices.begin() + start+count,
@@ -332,14 +334,30 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   //
   // Precompute invDir = 1/direction once per ray -- AABB::intersect expects
   // it, and recomputing per node puts three divisions in the hot loop.
-  
-  // brute force implementation
+ 
+  // sanity check
+  if (tMin > tMax) {
+   return false;
+  }
+
+  if (nodes.size() == 0) {
+    return false;
+  }
+
   int nodeIndex = 0;
   std::vector<Node> treeStack;
   treeStack.push_back(nodes.at(nodeIndex));
   
   glm::vec3 const inverseRayDir = 1.0f / ray.direction;
   Node node;
+  // update tMin and tMax based on root volume's bounds
+  for (int i = 0; i < 3; ++i) {
+    float testMin = (node.box.mn[i] - ray.origin[i]) * inverseRayDir[i];
+    float testMax = (node.box.mn[i] - ray.origin[i]) * inverseRayDir[i];
+    tMin = glm::max(glm::min(testMin, tMin), glm::min(testMax, tMin));
+    tMax = glm::min(glm::max(testMin, tMax), glm::max(testMax, tMax));
+  }
+
   while (true) {
     if (treeStack.size() == 0) {
       // No triangle hits after traversal.
@@ -364,14 +382,16 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
 
         RayTriangle tri = tris.at(i);
         out.t = tOut;
+  /*
         out.point = // CALCULATE X, Y, Z FROM BARYCENTRIC
         out.normal = // WORLD SPACE FLIPPED NORMAL
         out.geoNormal = // INTERPOLATED NORMAL BASED ON RAY POINT
+  */
         out.shape = tri.shape;
         out.triangle = i;
         out.hasTexCoords = tri.hasTexCoords;
         if (out.hasTexCoords) {
-          out.uv = // interpolated texture coordinate at the hit.
+          //out.uv = // interpolated texture coordinate at the hit.
         }
       }
     }
