@@ -55,23 +55,36 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
   // Watch the degenerate case: a flat box (a floor, any planar mesh) has
   // zero extent on one axis, so tMin == tMax exactly on that slab.
 
+  // ???? - are these tMin, tMax params necessary? 
+  // Do they provide a bounds?
+  // Are they hint variables?
+
+  float currentMin = INFINITY;
+  float currentMax = -INFINITY;
+
   for (int i = 0; i < 3; ++i) {
-    float const minTest = (mn[i] - r.origin[i]) * invDir[i];
-    float const maxTest = (mx[i] - r.origin[i]) * invDir[i];
+    float const testMin = (mn[i] - r.origin[i]) * invDir[i];
+    float const testMax = (mx[i] - r.origin[i]) * invDir[i];
 
     // max of possible mins
-    tMin = glm::max(glm::min(minTest, tMin), glm::min(maxTest, tMin));
+    currentMin = glm::max(glm::min(testMin, currentMin), glm::min(testMax, currentMin));
     // min of possible maxs
-    tMax = glm::min(glm::max(minTest, tMax), glm::max(maxTest, tMax));
+    currentMax = glm::min(glm::max(testMin, currentMax), glm::max(testMax, currentMax));
+
+    if (tMin > tMax) {
+      return false;
+    }
   }
 
-  // box is flat.
-  if (glm::abs(tMax - tMin) < 1e-6) { 
-    return false;
-  }
+  // false - intersection is not in [tMin, tMax]
+  bool const aboveMin = currentMin > tMin;
+  bool const belowMax = currentMax < tMax;
+  // false - interval has flipped.
+  bool const minBelowMax = currentMin < currentMax;
+  // false - box is flat.
+  bool const nonFlatBox = minBelowMax && currentMin + 5*1e-6 < currentMax;
 
-  // if the max min is greater than the min max, returns false;
-  return tMin < tMax;
+  return aboveMin && belowMax && minBelowMax && nonFlatBox;
 }
 
 // ------------------------------------------------------------ triangle ----
@@ -259,13 +272,22 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   /*
    * Traverse the tree by starting at the root at index 0, then doing
    * a box intersect.
-   *    If it doesn't intersect, return false. 
-   *    If it intersects, traverse the left side of the tree. 
-   *      If no hit, go one level back up and go right. if not hit right, then THIS SHOUDLN'T HAPPEN
-   *      If reach leaf, and find a triangle hit, then return that hit.
+   *    If no box intersect,
+   *      If root, return no hit. 
+   *      If left-node, go to right sibling.
+   *      If right-node, THEN ERROR.
+   *    If intersect
+   *      If internal node, traverse to the left.
+   *      If leaf node, try intersectTriangle for each tri in leaf.
+   *        If hits, cache tri. Go through all tris to confirm nearest.
+   *          Return hit after going through all tris.
+   *        If no hits, 
+   *          If left leaf, go to right leaf sibling if it exists.
+   *          If right leaf, return no hit. 
+   *
    * Tree traversal
    *  - currentNodeIndex = 0;
-   *  - nodes.at(currentNodeIndex).left, right, or start to go up, left, or right.
+   *  - nodes.at(currentNodeIndex).left, .right, or .start to go left, right, or up.
    *
    *
    * What I dont' know
@@ -279,7 +301,10 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
    *        I would need to compute the hit? right? that makes sense for a split, but that's not
    *        what we're doing here, right? Maybe this is just for the triangles? I can
    *        get the tri's data because I have the tris vector and indices vector. 
-   *        intersectTriangle() returns the barycentric hit data. 
+   *        intersectTriangle() returns the barycentric hit data. That includes t. I can
+   *        definitely use that instead of tMax. I think that has to be it. 
+   *
+   *        For
    *
    *      I'm not sure how to test the tMin/max here. Seems like I'd have to reproduce
    *      functionality in triangleIntersect() and AABB::intersect(). 
