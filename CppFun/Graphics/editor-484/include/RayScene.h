@@ -2,8 +2,8 @@
 #define RAYSCENE_H
 
 #include <vector>
-#include "BVH.h"
-#include "Ray.h"
+#include "../include/BVH.h"
+#include "../include/Ray.h"
 
 class ShapeManager;
 

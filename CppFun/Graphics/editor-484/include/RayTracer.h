@@ -6,9 +6,9 @@
 
 #include <glm/glm.hpp>
 
-#include "Camera.h"
-#include "Ray.h"
-#include "RayScene.h"
+#include "../include/Camera.h"
+#include "../include/Ray.h"
+#include "../include/RayScene.h"
 
 class ShapeManager;
 
