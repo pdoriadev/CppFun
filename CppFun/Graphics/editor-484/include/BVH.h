@@ -70,10 +70,10 @@ public:
 private:
   struct Node {
     AABB box;
-    int start; // internal nodes, refers to parent. leaf nodes, start of range in indices.
+    int start; // internal nodes, unused??? leaf nodes, start of range of indices.
     int count; // internal nodes, unused, so set to zero. leaf nodes, indices in node's AABB.
-    int left;
-    int right;
+    int left;  // index to child node in nodes vector. 
+    int right; // index to right node in nodes vector.
     Node() : start(0), count(0), left(-1), right(-1) {}
   };
 
@@ -82,20 +82,11 @@ private:
 
   int buildRecursive(const std::vector<RayTriangle> &tris, int start, int count,
                      int depth);
+  int buildRecursive_non_brute_force (const std::vector<RayTriangle> &tris, int start,
+                        int count, int depth);
 };
 
 /*
- * Check start and count. Provides range to go over for this partition. 
- * PROBLEM - triangles are not organized spatially into the vector. What area are we spatially traversing each call? for each node? 
- *  - Node has a box, but it can't look at the previous node's box to construct its own. A node has no spatial data of other nodes
- *    to construct its own box. HOW AM I SUPPOSED TO CUT A NODE'S BOX IN HALF FOR THE NEXT NODE'S BOX?? Do I construct the left and right? Then recurse?
- * start and count makes great sense for tracking the size of a partition IF the partition is based on the ray triangles vector -- but it can't be. 
- *    partitions need to be spatial. the vector is not spatially sorted. 
- * I think the indices array stores the indices for all triangles in the tris array that
- *  fall into this node's bounds. 
- * OH ---- nodes and indices are members of BVH - not Node. OOOOOOOOHHHH. OK OK
- *  how does a node know which node is its parent. we've got start, count, left, right. 
- *
  *  start and count are used differently by internal and leaf nodes.
  *
  *  for an internal node, start refers to its parent node's index in the nodes vector.
@@ -112,6 +103,10 @@ private:
  *  - how to use start and count for internal vs. leaf nodes. 
  *  - distinguish between internal and leaf nodes
  *  - when to add triangle indices. 
+ * 
+ * What I don't know
+ *  - how to know which side of a box a node should take ownership of. 
+ *
 */
 
 // Moller-Trumbore. Does not cull backfaces: refraction needs to hit the far
