@@ -131,7 +131,7 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   }
 
   ///////////////////////////////////////////////////////////////////////////
-  // 2. Compute determinant ratios u and v. t = 1 - u - v.
+  // 2. Compute determinant ratios u and v.
 
   float const inverseDet = 1 / det;
   glm::vec3 const v0rayOrigin = ray.origin - tri.v0;
@@ -150,7 +150,7 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   }
 
   ///////////////////////////////////////////////////////////////////////////
-  // 3. Check for valid t. Check t is within [tMin, tMax]
+  // 3. Check for valid t. t = 1 - u - v. Check t is within [tMin, tMax]
 
   // ray intersects outside triangle.
   if (uBary + vBary > 1) {
@@ -200,14 +200,18 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
   // renders correctly -- just at brute-force speed. Start there, confirm
   // the image is right, then make it a tree.
 
-  //////////////////////////////////////////////////////////////////////////
-  // brute force implementation. One leaf. No recursion. 
 
+  //////////////////////////////////////////////////////////////////////////
+  // brute force implementation. One leaf. No recursion.
+  //////////////////////////////////////////////////////////////////////////
+
+  //////////////////////////////////////////////////////////////////////////
   // 0. push a new node to the nodes vector and cache the new node's index.
 
   nodes.push_back(Node());
   int nodeIndex = nodes.size();
 
+  //////////////////////////////////////////////////////////////////////////
   // 1. constrct AABB box for node.
 
   // get tri. go through each component of each position vector in tri.
@@ -238,6 +242,7 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
     }
   }
 
+  //////////////////////////////////////////////////////////////////////////
   // 2. Add all tris to this leaf node.
 
   nodes.at(nodeIndex).start = 0;
@@ -249,9 +254,68 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
   return nodeIndex;
 }
 
+//////////////////////////////////////////////////////////////////////////
+// Recursive implementation.
+//////////////////////////////////////////////////////////////////////////
+// tris param - same each call.
+// start param - start of indices range for this volume.
+// count param - the number of tris in the calling internal node's AABB.
+// depth param - number of recursive calls down. increment by 1 each call down. 
+int BVH::buildRecursive_non_brute_force (const std::vector<RayTriangle> &tris, int start,
+                        int count, int depth) {
+  ////////////////////////////////////////////////////////////////////////
+  // 1. Build node.
+  int nodeIndex = static_cast<int>(nodes.size());
+  nodes.push_back(Node());
+  nodes.at(nodeIndex).start = start;
+  for (int i = start; i < start+count; ++i) {
+    RayTriangle tri = tris.at(indices.at(i));
+    nodes.at(nodeIndex).box.expand(tri.v0);
+    nodes.at(nodeIndex).box.expand(tri.v1);
+    nodes.at(nodeIndex).box.expand(tri.v2);
+  }
+
+  ////////////////////////////////////////////////////////////////////////
+  // EXIT - Leaf node
+  if (count <= 4 || depth > 100) {
+    nodes.at(nodeIndex).count = count;
+
+    return nodeIndex;
+  }
+
+  /////////////////////////////////////////////////////////////////////////
+  // Internal node
+  /////////////////////////////////////////////////////////////////////////
+
+  /////////////////////////////////////////////////////////////////////////
+  // 2. Partition
+
+  int const axis = nodes.at(nodeIndex).box.largestAxis();
+  auto partitionByLargestAxis  = [&tris, axis](int const a, int const b) {
+    float const ca = (tris[a].v0[axis] + tris[a].v1[axis] + tris[a].v2[axis]) / 3.0f;
+    float const cb = (tris[b].v0[axis] + tris[b].v1[axis] + tris[b].v2[axis]) / 3.0f;
+    return ca < cb;
+  };
+
+  // Sort tri indices based on box's largest axis. Use lambda.
+  int const mid = (int)((start+count) * 0.5); // avoids division.
+  std::nth_element(indices.begin() + start, 
+                   indices.begin() + mid,
+                   indices.begin() + start+count,
+                   partitionByLargestAxis);
+ 
+  /////////////////////////////////////////////////////////////////////////
+  // 3. Recursive calls. Each call creates a node. Cache that node's returned index.
+  
+  nodes.at(nodeIndex).left = buildRecursive_non_brute_force(tris, start, mid , depth+1);
+  nodes.at(nodeIndex).right = buildRecursive_non_brute_force(tris, mid+1, start + count - (mid+1), depth+1);
+
+  return nodeIndex;
+}
+
 bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
                     float tMin, float tMax, Hit &out) const {
-  // TODO(bvh): traverse for the NEAREST hit
+  // TODO(bvh): traverse for the NEAREST it
   // Walk the tree from the root and leave `out` describing the CLOSEST
   // triangle hit in [tMin, tMax]; return whether there was one.
   //
@@ -269,6 +333,67 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   // Precompute invDir = 1/direction once per ray -- AABB::intersect expects
   // it, and recomputing per node puts three divisions in the hot loop.
   
+  // brute force implementation
+  int nodeIndex = 0;
+  std::vector<Node> treeStack;
+  treeStack.push_back(nodes.at(nodeIndex));
+  
+  glm::vec3 const inverseRayDir = 1.0f / ray.direction;
+  Node node;
+  while (true) {
+    if (treeStack.size() == 0) {
+      // No triangle hits after traversal.
+      out.hit = false;
+      return false;
+    }
+
+    node = treeStack.at(treeStack.size() - 1);
+    treeStack.pop_back();
+
+    if (node.count > 0) {
+      // leaf
+      for (int i = node.start; i < node.start + node.count; ++i) {
+        float tOut(-1.0f), uOut(-1.0f), vOut(-1.0f);
+        out.hit = intersectTriangle(tris.at(i), 
+                                    ray,
+                                    tMin,
+                                    tMax,
+                                    tOut, uOut, vOut);
+
+        if (out.hit == false) continue;
+
+        RayTriangle tri = tris.at(i);
+        out.t = tOut;
+        out.point = // CALCULATE X, Y, Z FROM BARYCENTRIC
+        out.normal = // WORLD SPACE FLIPPED NORMAL
+        out.geoNormal = // INTERPOLATED NORMAL BASED ON RAY POINT
+        out.shape = tri.shape;
+        out.triangle = i;
+        out.hasTexCoords = tri.hasTexCoords;
+        if (out.hasTexCoords) {
+          out.uv = // interpolated texture coordinate at the hit.
+        }
+      }
+    }
+
+    // internal node
+
+    bool boxHit = node.box.intersect(ray,
+                                         inverseRayDir,
+                                         tMin,
+                                         tMax);
+
+    if (boxHit == false) continue;
+
+    // Traverses left nodes first.
+    if (node.right > 0) { 
+      treeStack.push_back(nodes.at(node.right));
+    }
+
+    if (node.left > 0) { 
+      treeStack.push_back(nodes.at(node.left));
+    }
+  }
   /*
    * Traverse the tree by starting at the root at index 0, then doing
    * a box intersect.
@@ -309,6 +434,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
    *      I'm not sure how to test the tMin/max here. Seems like I'd have to reproduce
    *      functionality in triangleIntersect() and AABB::intersect(). 
   */
+
 
   out.hit;
 
