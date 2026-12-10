@@ -38,6 +38,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <glm/exponential.hpp>
+#include <glm/matrix.hpp>
 #include <limits>
 
 // ---------------------------------------------------------------- AABB ----
@@ -121,51 +123,43 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   glm::vec3 const edge2 = tri.v2 - tri.v0;
 
   // Perform triple-product to find determinant for triangle and ray.
-  glm::vec3 const cross_edges = glm::cross(edge2, edge1);
-  float const det = glm::dot(cross_edges, ray.direction);
+  glm::vec3 const cross_dir_edge2 = glm::cross(ray.direction, edge2);
+  float const det = glm::dot(edge1, cross_dir_edge2);
 
   // parallel ray check. ray is parallel to triangle plane. Possible infinite solutions. 
-  float const epsilon = 1e-8;
+  float const epsilon = 1e-6;
   if (det < epsilon && det > -epsilon) {
     return false; 
   }
 
   ///////////////////////////////////////////////////////////////////////////
   // 2. Compute determinant ratios u and v.
-
   float const inverseDet = 1 / det;
   glm::vec3 const v0rayOrigin = ray.origin - tri.v0;
-  glm::vec3 const cross_inverseRay_triOriginToRayOrigin = glm::cross(-ray.direction, v0rayOrigin); 
- 
-  // uBary. Perform triple-product to find determinant with regards to -ray.direction and edge1.
-  float const uBary = glm::dot(cross_inverseRay_triOriginToRayOrigin, edge1) * inverseDet;
+
+  float const uBary = glm::dot(v0rayOrigin, cross_dir_edge2) * inverseDet;
   if (uBary < 0 || uBary > 1) {
     return false; // outside triangle.
   }
 
-  // vBary. Perform triple-product to find determinant with regards to -ray.direction and edge2.
-  float const vBary = glm::dot(cross_inverseRay_triOriginToRayOrigin, edge2) * inverseDet;
-  if (vBary < 0 || vBary > 1) {
+  glm::vec3 const cross_v0rayOrigin_edge1 = glm::cross(v0rayOrigin, edge1);
+
+  float const vBary = glm::dot(ray.direction, cross_v0rayOrigin_edge1) * inverseDet;
+  if (vBary < 0 || uBary + vBary > 1) {
     return false; // outside triangle.
   }
 
   ///////////////////////////////////////////////////////////////////////////
-  // 3. Check for valid t. t = 1 - u - v. Check t is within [tMin, tMax]
+  // 3. Check for valid t.
 
-  // ray intersects outside triangle.
-  if (uBary + vBary > 1) {
-    return false;
-  }
-
-  float const tBary = 1 - uBary - vBary;
-  if (tBary <= tMin || tBary >= tMax) {
-    return false; // lower than clip distance or greater than far distance. 
-  }
+  float const t = glm::dot(edge2, cross_v0rayOrigin_edge1) * inverseDet;
+  if (t - epsilon < tMin*tMin) { return false; }
+  if (t - epsilon > tMax*tMax) { return false; }
 
   ///////////////////////////////////////////////////////////////////////////
   // 4. Ray has hit triangle. Return hit data.
 
-  tOut = tBary;
+  tOut = t - 2*epsilon; // epsilon offset
   uOut = uBary;
   vOut = vBary;
 
@@ -292,6 +286,8 @@ int BVH::buildRecursive_non_brute_force (const std::vector<RayTriangle> &tris, i
 
   int const axis = nodes.at(nodeIndex).box.largestAxis();
 
+  // lambda function reference
+  // https://www.learncpp.com/cpp-tutorial/introduction-to-lambdas-anonymous-functions/
   auto partitionByLargestAxis  = [&tris, axis](int const a, int const b) {
     float const ca = (tris[a].v0[axis] + tris[a].v1[axis] + tris[a].v2[axis]) / 3.0f;
     float const cb = (tris[b].v0[axis] + tris[b].v1[axis] + tris[b].v2[axis]) / 3.0f;
@@ -336,20 +332,16 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   // it, and recomputing per node puts three divisions in the hot loop.
  
   // sanity check
-  if (tMin > tMax) {
-   return false;
-  }
+  if (tMin + 3*1e-6 > tMax) { return false; }
+  if (nodes.size() == 0) { return false; }
 
-  if (nodes.size() == 0) {
-    return false;
-  }
-
-  int nodeIndex = 0;
+  Node node = nodes.at(0);
   std::vector<Node> treeStack;
-  treeStack.push_back(nodes.at(nodeIndex));
-  
+  treeStack.push_back(node);
+
+  // avoids divisions in the intersect hot loops.
   glm::vec3 const inverseRayDir = 1.0f / ray.direction;
-  Node node;
+
   // update tMin and tMax based on root volume's bounds
   for (int i = 0; i < 3; ++i) {
     float testMin = (node.box.mn[i] - ray.origin[i]) * inverseRayDir[i];
@@ -358,6 +350,9 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
     tMax = glm::min(glm::max(testMin, tMax), glm::max(testMax, tMax));
   }
 
+  if (tMin + 3*1e-6 > tMax) { return false; }
+
+  int nearestTriIndex = -1;
   while (true) {
     if (treeStack.size() == 0) {
       // No triangle hits after traversal.
@@ -379,20 +374,8 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
                                     tOut, uOut, vOut);
 
         if (out.hit == false) continue;
-
+        
         RayTriangle tri = tris.at(i);
-        out.t = tOut;
-  /*
-        out.point = // CALCULATE X, Y, Z FROM BARYCENTRIC
-        out.normal = // WORLD SPACE FLIPPED NORMAL
-        out.geoNormal = // INTERPOLATED NORMAL BASED ON RAY POINT
-  */
-        out.shape = tri.shape;
-        out.triangle = i;
-        out.hasTexCoords = tri.hasTexCoords;
-        if (out.hasTexCoords) {
-          //out.uv = // interpolated texture coordinate at the hit.
-        }
       }
     }
 
@@ -414,6 +397,8 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
       treeStack.push_back(nodes.at(node.left));
     }
   }
+
+
   /*
    * Traverse the tree by starting at the root at index 0, then doing
    * a box intersect.
