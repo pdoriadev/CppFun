@@ -136,13 +136,12 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   // 2. Compute determinant ratios u and v.
   float const inverseDet = 1 / det;
   glm::vec3 const v0rayOrigin = ray.origin - tri.v0;
-
+  glm::vec3 const cross_v0rayOrigin_edge1 = glm::cross(v0rayOrigin, edge1);
+  
   float const uBary = glm::dot(v0rayOrigin, cross_dir_edge2) * inverseDet;
   if (uBary < 0 || uBary > 1) {
     return false; // outside triangle.
   }
-
-  glm::vec3 const cross_v0rayOrigin_edge1 = glm::cross(v0rayOrigin, edge1);
 
   float const vBary = glm::dot(ray.direction, cross_v0rayOrigin_edge1) * inverseDet;
   if (vBary < 0 || uBary + vBary > 1) {
