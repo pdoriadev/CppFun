@@ -398,11 +398,11 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
 
     //////////////////////////////////////////////////////////////////////
     // internal node
-    float boxMax = tOutCached < 0 ? tMax : tOutCached;
+    float const boxMax = tOutCached < 0 ? tMax : tOutCached;
     bool boxHit = node.box.intersect(ray,
                                          inverseRayDir,
                                          tMin,
-                                         tOutCached);
+                                         boxMax);
     if (boxHit == false) continue;
 
     // Traverses left nodes first.
