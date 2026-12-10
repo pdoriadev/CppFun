@@ -352,6 +352,8 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   if (tMin + 3*1e-6 > tMax) { return false; }
 
   int nearestTriIndex = -1;
+  float tOutCached(-1.0f), uOutCached(-1.0f), vOutCached(-1.0f);
+
   while (true) {
     if (treeStack.size() == 0) {
       // No triangle hits after traversal.
@@ -366,15 +368,29 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
       // leaf
       for (int i = node.start; i < node.start + node.count; ++i) {
         float tOut(-1.0f), uOut(-1.0f), vOut(-1.0f);
-        out.hit = intersectTriangle(tris.at(i), 
+        out.hit = intersectTriangle(tris.at(i),
                                     ray,
                                     tMin,
                                     tMax,
                                     tOut, uOut, vOut);
 
         if (out.hit == false) continue;
-        
-        RayTriangle tri = tris.at(i);
+
+        if (tOutCached < 0) {
+          tOutCached = tOut;
+          uOutCached = uOut;
+          vOutCached = vOut;
+          nearestTriIndex = i;
+          continue;
+        }
+
+        if (tOut > tOutCached) continue;
+
+        tOutCached = tOut;
+        uOutCached = uOut;
+        vOutCached = vOut;
+        nearestTriIndex = i;
+        // tOut, uOut, and vOut get overwritten on a hit.
       }
     }
 
