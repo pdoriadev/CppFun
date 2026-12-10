@@ -196,19 +196,19 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
 
 
   //////////////////////////////////////////////////////////////////////////
-  // brute force implementation. One leaf. No recursion.
+  // BRUTE-FORCE IMPLEMENTATION. One leaf. No recursion.
   //////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////
   // 0. push a new node to the nodes vector and cache the new node's index.
 
-  nodes.push_back(Node());
   int nodeIndex = nodes.size();
+  nodes.push_back(Node());
 
   //////////////////////////////////////////////////////////////////////////
   // 1. constrct AABB box for node.
 
-  // get tri. go through each component of each position vector in tri.
+  // go through each component of each position vector in tri.
   nodes.at(nodeIndex).box.mn = glm::vec3(INFINITY, INFINITY, INFINITY);
   nodes.at(nodeIndex).box.mx = glm::vec3(-INFINITY, -INFINITY, -INFINITY);
   for (int i = 0; i < tris.size(); ++i) {   // tri index
@@ -231,7 +231,7 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
 
   // check AABB box is valid
   for (int c = 0; c < 3; ++c) {
-    if (nodes.at(nodeIndex).box.mn[c] > nodes.at(nodeIndex).box.mx[c]) {
+    if (nodes.at(nodeIndex).box.mn[c] + 3*1e-6 > nodes.at(nodeIndex).box.mx[c]) {
       return false; // INVALID AABB
     }
   }
@@ -239,11 +239,12 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
   //////////////////////////////////////////////////////////////////////////
   // 2. Add all tris to this leaf node.
 
-  nodes.at(nodeIndex).start = 0;
-  nodes.at(nodeIndex).count = indices.size();
   for (int i = 0; i < tris.size(); ++i) {
     indices.push_back(i);
   }
+  
+  nodes.at(nodeIndex).start = 0;
+  nodes.at(nodeIndex).count = indices.size();
 
   return nodeIndex;
 }
@@ -360,59 +361,64 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   while (treeStack.size() > 0) {
     node = treeStack.at(treeStack.size() - 1);
     treeStack.pop_back();
-
-    /////////////////////////////////////////////////////////////
-    // leaf
-    if (node.count > 0) {
-      for (int i = node.start; i < node.start + node.count; ++i) {
-        float tOut(-1.0f), uOut(-1.0f), vOut(-1.0f);
-        out.hit = intersectTriangle(tris.at(i),
-                                    ray,
-                                    tMin,
-                                    tMax,
-                                    tOut, uOut, vOut);
-
-        if (out.hit == false) continue;
-
-        // first hit
-        if (tOutCached < 0) {
-          tOutCached = tOut;
-          uOutCached = uOut;
-          vOutCached = vOut;
-          nearestTriIndex = i;
-          continue;
-        }
-
-        // hit is further than closest
-        if (tOut > tOutCached) continue;
-
-        // new closest hit
-        tOutCached = tOut;
-        uOutCached = uOut;
-        vOutCached = vOut;
-        nearestTriIndex = i;
-      }
-
-      continue;
-    }
-
+ 
     //////////////////////////////////////////////////////////////////////
-    // internal node
+    // Leaf and Internal Node - Box-intersect check
     float const boxMax = tOutCached < 0 ? tMax : tOutCached;
     bool boxHit = node.box.intersect(ray,
                                          inverseRayDir,
                                          tMin,
                                          boxMax);
+
     if (boxHit == false) continue;
+ 
+    //////////////////////////////////////////////////////////////////////
+    // internal node
+    if (node.count == 0) {
+      if (node.right > 0) { 
+        treeStack.push_back(nodes.at(node.right));
+      }
 
-    // Traverses left nodes first.
-    if (node.right > 0) { 
-      treeStack.push_back(nodes.at(node.right));
+      if (node.left > 0) { 
+        treeStack.push_back(nodes.at(node.left));
+      }
+
+      continue;
     }
 
-    if (node.left > 0) { 
-      treeStack.push_back(nodes.at(node.left));
+    /////////////////////////////////////////////////////////////
+    // leaf node
+    for (int i = node.start; i < node.start + node.count; ++i) {
+      float tOut(-1.0f), uOut(-1.0f), vOut(-1.0f);
+      out.hit = intersectTriangle(tris.at(i),
+                                  ray,
+                                  tMin,
+                                  tMax,
+                                  tOut, uOut, vOut);
+
+      if (out.hit == false) continue;
+
+      // first hit
+      if (tOutCached < 0) {
+        tOutCached = tOut;
+        uOutCached = uOut;
+        vOutCached = vOut;
+        nearestTriIndex = i;
+
+        continue;
+      }
+
+      // hit is further than closest. No epsilon since that is factored in when setting tOut.
+      if (tOut > tOutCached) continue;
+
+      // new closest hit
+      tOutCached = tOut;
+      uOutCached = uOut;
+      vOutCached = vOut;
+      nearestTriIndex = i;
     }
+
+    continue;
   }
 
   if (nearestTriIndex < 0) { return false; }
