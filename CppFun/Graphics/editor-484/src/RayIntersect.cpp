@@ -37,6 +37,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 #include <cstdlib>
 #include <glm/exponential.hpp>
 #include <glm/matrix.hpp>
@@ -335,9 +336,6 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   if (nodes.size() == 0) { return false; }
 
   Node node = nodes.at(0);
-  std::vector<Node> treeStack;
-  treeStack.push_back(node);
-
   // avoids divisions in the intersect hot loops.
   glm::vec3 const inverseRayDir = 1.0f / ray.direction;
 
@@ -349,23 +347,23 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
     tMax = glm::min(glm::max(testMin, tMax), glm::max(testMax, tMax));
   }
 
-  if (tMin + 3*1e-6 > tMax) { return false; }
+  if (tMin + 3*1e-6 > tMax) {
+    std::cout << "ERROR - BVH::intersect(). Bad BVH? Or bad tMin/tMax calculation?" << std::endl;
+    return false;
+  }
 
   int nearestTriIndex = -1;
   float tOutCached(-1.0f), uOutCached(-1.0f), vOutCached(-1.0f);
+  std::vector<Node> treeStack;
+  treeStack.push_back(node);
 
-  while (true) {
-    if (treeStack.size() == 0) {
-      // No triangle hits after traversal.
-      out.hit = false;
-      return false;
-    }
-
+  while (treeStack.size() > 0) {
     node = treeStack.at(treeStack.size() - 1);
     treeStack.pop_back();
 
+    /////////////////////////////////////////////////////////////
+    // leaf
     if (node.count > 0) {
-      // leaf
       for (int i = node.start; i < node.start + node.count; ++i) {
         float tOut(-1.0f), uOut(-1.0f), vOut(-1.0f);
         out.hit = intersectTriangle(tris.at(i),
@@ -376,6 +374,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
 
         if (out.hit == false) continue;
 
+        // first hit
         if (tOutCached < 0) {
           tOutCached = tOut;
           uOutCached = uOut;
@@ -384,23 +383,26 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
           continue;
         }
 
+        // hit is further than closest
         if (tOut > tOutCached) continue;
 
+        // new closest hit
         tOutCached = tOut;
         uOutCached = uOut;
         vOutCached = vOut;
         nearestTriIndex = i;
-        // tOut, uOut, and vOut get overwritten on a hit.
       }
+
+      continue;
     }
 
+    //////////////////////////////////////////////////////////////////////
     // internal node
-
+    float boxMax = tOutCached < 0 ? tMax : tOutCached;
     bool boxHit = node.box.intersect(ray,
                                          inverseRayDir,
                                          tMin,
-                                         tMax);
-
+                                         tOutCached);
     if (boxHit == false) continue;
 
     // Traverses left nodes first.
@@ -413,52 +415,16 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
     }
   }
 
+  if (nearestTriIndex < 0) { return false; }
 
-  /*
-   * Traverse the tree by starting at the root at index 0, then doing
-   * a box intersect.
-   *    If no box intersect,
-   *      If root, return no hit. 
-   *      If left-node, go to right sibling.
-   *      If right-node, THEN ERROR.
-   *    If intersect
-   *      If internal node, traverse to the left.
-   *      If leaf node, try intersectTriangle for each tri in leaf.
-   *        If hits, cache tri. Go through all tris to confirm nearest.
-   *          Return hit after going through all tris.
-   *        If no hits, 
-   *          If left leaf, go to right leaf sibling if it exists.
-   *          If right leaf, return no hit. 
-   *
-   * Tree traversal
-   *  - currentNodeIndex = 0;
-   *  - nodes.at(currentNodeIndex).left, .right, or .start to go left, right, or up.
-   *
-   *
-   * What I dont' know
-   *  - Are tMin and tMax pre-assigned? Are they updated? What are they for? I guess I'm 
-   *      passing them into the intersect functions, and those functions need to account for those.
-   *      They override the param values right now. 
-   *
-   *  - test against nearest hit so far. Where am I getting this? It's not tMin.
-   *      AABB::intersect() returns true or false - not any hit data. 
-   *      Maybe it's based on the centroid of the given box????
-   *        I would need to compute the hit? right? that makes sense for a split, but that's not
-   *        what we're doing here, right? Maybe this is just for the triangles? I can
-   *        get the tri's data because I have the tris vector and indices vector. 
-   *        intersectTriangle() returns the barycentric hit data. That includes t. I can
-   *        definitely use that instead of tMax. I think that has to be it. 
-   *
-   *        For
-   *
-   *      I'm not sure how to test the tMin/max here. Seems like I'd have to reproduce
-   *      functionality in triangleIntersect() and AABB::intersect(). 
-  */
+  out.hit = true;
+  fillTriangleHit(tris.at(nearestTriIndex),
+                  nearestTriIndex,
+                  ray,
+                  tOutCached, uOutCached, vOutCached,
+                  out);
 
-
-  out.hit;
-
-  return false;
+  return true;
 }
 
 bool BVH::occluded(const std::vector<RayTriangle> &tris, const Ray &ray,
