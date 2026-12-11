@@ -58,13 +58,13 @@ std::vector<glm::vec2> cube(const std::vector<glm::vec3> &vertices,
   if (vertices.size() == 0) return {};
   if (faces.size() == 0) return {};
   if (faceNormals.size() == 0) return {};
-
+/*
   std::cout << "\nEntered TexCoords::cube()" << std::endl;
   std::cout << "\nvertices.size() = " << vertices.size();
   std::cout << "\nfaces.size() = " << faces.size();
   std::cout << "\nnormals.size() = " << faceNormals.size();
   std::cout << std::endl;
-  
+ */
   glm::vec3 boxMin(INFINITY, INFINITY, INFINITY);
   glm::vec3 boxMax(-INFINITY, -INFINITY, -INFINITY);
   for (unsigned j = 0; j < vertices.size(); ++j) {
@@ -75,7 +75,7 @@ std::vector<glm::vec2> cube(const std::vector<glm::vec3> &vertices,
   glm::vec3 span = boxMax - boxMin;
   // ensures a minimum width greater than 1e-6f. Avoids divide by 0.
   for (unsigned k = 0; k < 3; ++k) if (span[k] < 1e-6f) span[k] = 1.0f;
-
+/*
   std::cout << "\nCube AABB box Min "
     << boxMin.x <<", "
     << boxMin.y << ", "
@@ -88,7 +88,7 @@ std::vector<glm::vec2> cube(const std::vector<glm::vec3> &vertices,
     << span.x <<", "
     << span.y << ", "
     << span.z << std::flush;
-
+*/
   std::vector<glm::vec2> uvs; 
   uvs.reserve(faces.size() * 3); // uv for each vertex
 
@@ -101,17 +101,18 @@ std::vector<glm::vec2> cube(const std::vector<glm::vec3> &vertices,
                 ay = std::fabs(normal.y),
                 az = std::fabs(normal.z);
 
+    /* // FACE NORMAL DEBUG
     std::cout << "i = " << i << std::endl;
     std::cout << "\nFace Normal ["
       << normal.x << ", "
       << normal.y << ", "
       << normal.z << "]"
       << std::endl;
-
+    */
     int uAxis, vAxis;
-    if (az >= ax && az >= ay) { uAxis = 1; vAxis = 0; std::cout << "XY" << std::endl; }
-    else if (ax > ay)         { uAxis = 2; vAxis = 1; std::cout << "YZ" << std::endl; }
-    else                      { uAxis = 0; vAxis = 2; std::cout << "XZ" << std::endl; }
+    if (az >= ax && az >= ay) { uAxis = 1; vAxis = 0; /*std::cout << "XY" << std::endl; */}
+    else if (ax > ay)         { uAxis = 2; vAxis = 1; /*std::cout << "YZ" << std::endl; */}
+    else                      { uAxis = 0; vAxis = 2; /*std::cout << "XZ" << std::endl; */}
 
     // Manually setting UV values for each triangle
  
@@ -235,6 +236,7 @@ cylindricalPerCorner(const std::vector<glm::vec3> &vertices,
   int prevMidUIndex = -1;
   bool updated = false;
   for (int i = 0; i < uvs.size(); i+=3) {
+    /*
     if (updated ) {
       updated = false;
       std::cout << "\nUpdated u values for seam:"
@@ -252,6 +254,7 @@ cylindricalPerCorner(const std::vector<glm::vec3> &vertices,
         << uvs.at(i-1).y << "]" 
         << std::flush;
     }
+    */
   
     std::vector<float> minMaxMidValues = {10.0f, 10.0f, -10.0f };
     std::vector<int> minMaxMidIndices = {-1, -1, -1};
