@@ -190,8 +190,8 @@ bool Cube::setupCube() {
     faces.insert(faces.end(), { static_cast<int>(i), static_cast<int>(i+1), static_cast<int>(i+2) });
   }
 
-  outputVertices(vertexData, 9);
-  outputElements(elementsData, 9);
+  // outputVertices(vertexData, 9);
+  // outputElements(elementsData, 9);
 
   texCoords = TexCoords::cube(vertices, faces, normals);
 
