@@ -202,6 +202,8 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
   //////////////////////////////////////////////////////////////////////////
   // 0. push a new node to the nodes vector and cache the new node's index.
 
+  std::cout << "Entered build recursive." << std::endl;
+
   int nodeIndex = nodes.size();
   nodes.push_back(Node());
 
@@ -215,9 +217,10 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
     for (int v = 0; v < 3; ++v) {           // component index
       glm::vec3 selectedVec;
       switch (v) {
-        case 0 : selectedVec = tris.at(i).v0;
-        case 1 : selectedVec = tris.at(i).v1;
-        case 2 : selectedVec = tris.at(i).v2;
+        case 0 : selectedVec = tris.at(i).v0; break;
+        case 1 : selectedVec = tris.at(i).v1; break;
+        case 2 : selectedVec = tris.at(i).v2; break;
+        std::cout << "Invalid vector index" << std::endl;
         default : return 0; // INVALID INDEX.
       }
 
@@ -232,6 +235,11 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
   // check AABB box is valid
   for (int c = 0; c < 3; ++c) {
     if (nodes.at(nodeIndex).box.mn[c] + 3*1e-6 > nodes.at(nodeIndex).box.mx[c]) {
+      AABB box = nodes.at(nodeIndex).box;
+      std::cout << "Invalid AABB.\n"
+              << "\tBox Min: " << box.mn[0] << ", " << box.mn[1] << ", " << box.mn[2] << "\n"
+              << "\tBox Max: " << box.mx[0] << ", " << box.mx[1] << ", " << box.mx[2]
+              << std::endl;
       return false; // INVALID AABB
     }
   }
@@ -242,9 +250,10 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
   for (int i = 0; i < tris.size(); ++i) {
     indices.push_back(i);
   }
-  
   nodes.at(nodeIndex).start = 0;
-  nodes.at(nodeIndex).count = indices.size();
+  nodes.at(nodeIndex).count = indices.size() - 1;
+
+  std::cout << "Exiting build recursive." << std::endl;
 
   return nodeIndex;
 }
@@ -305,7 +314,9 @@ int BVH::buildRecursive_non_brute_force (const std::vector<RayTriangle> &tris, i
  
   /////////////////////////////////////////////////////////////////////////
   // 3. Recursive calls. Each call creates a node. Cache that node's returned index.
-  
+ 
+  // TODO ????? - count is originally passed in from BVH.cpp. It equals tris.size(). That's one number greater than the last index. 
+  //    BREAKS THIS? OUT OF BOUNDS??
   nodes.at(nodeIndex).left = buildRecursive_non_brute_force(tris, start, mid , depth+1);
   nodes.at(nodeIndex).right = buildRecursive_non_brute_force(tris, mid+1, start + count - (mid+1), depth+1);
 
@@ -331,10 +342,14 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   //
   // Precompute invDir = 1/direction once per ray -- AABB::intersect expects
   // it, and recomputing per node puts three divisions in the hot loop.
- 
+
+  std::cout << "Entered BVH::intersect" << std::endl;
+
   // sanity check
   if (tMin + 3*1e-6 > tMax) { return false; }
   if (nodes.size() == 0) { return false; }
+
+  std::cout << "Passed sanity checks" << std::endl;
 
   Node node = nodes.at(0);
   // avoids divisions in the intersect hot loops.
@@ -358,6 +373,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   std::vector<Node> treeStack;
   treeStack.push_back(node);
 
+  std::cout << "Pre-loop checks passed." << std::endl;
   while (treeStack.size() > 0) {
     node = treeStack.at(treeStack.size() - 1);
     treeStack.pop_back();
@@ -368,7 +384,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
     bool boxHit = node.box.intersect(ray,
                                          inverseRayDir,
                                          tMin,
-                                         boxMax);
+                                         tMax);
 
     if (boxHit == false) continue;
  
@@ -388,7 +404,15 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
 
     /////////////////////////////////////////////////////////////
     // leaf node
-    for (int i = node.start; i < node.start + node.count; ++i) {
+    int const endIndex = node.start + node.count;
+    // sanity check
+    if (endIndex > tris.size() - 1) { std::cout << "endIndex is greater than indices.size() - 1: \n"
+                << "\tendIndex = " << endIndex << "\n"
+                << "\tindices.size() - 1 = " << indices.size() - 1 
+                << std::endl;
+    }
+
+    for (int i = node.start; i < endIndex; ++i) {
       float tOut(-1.0f), uOut(-1.0f), vOut(-1.0f);
       out.hit = intersectTriangle(tris.at(i),
                                   ray,
@@ -421,7 +445,13 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
     continue;
   }
 
-  if (nearestTriIndex < 0) { return false; }
+  if (nearestTriIndex < 0) {
+    std::cout << "Completed intersection loop. NO HIT.\n"
+              << "Exiting BVH::intersect(). return false." << std::endl;
+    return false; 
+  }
+
+  std::cout << "Completed intersection loop with hit. About to call fillTriangleHit()." << std::endl;
 
   out.hit = true;
   fillTriangleHit(tris.at(nearestTriIndex),
@@ -430,6 +460,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
                   tOutCached, uOutCached, vOutCached,
                   out);
 
+  std::cout << "Exiting BVH::intersect(). return true." << std::endl;
   return true;
 }
 
