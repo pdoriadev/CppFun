@@ -87,6 +87,10 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
   // false - box is flat.
   bool const nonFlatBox = minBelowMax && currentMin + 5*1e-6 < currentMax;
 
+/*  if (aboveMin && belowMax && minBelowMax && nonFlatBox) {
+    std::cout << "AABB HIT" << std::endl;
+  }
+ */
   return aboveMin && belowMax && minBelowMax && nonFlatBox;
 }
 
@@ -153,8 +157,8 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   // 3. Check for valid t.
 
   float const t = glm::dot(edge2, cross_v0rayOrigin_edge1) * inverseDet;
-  if (t - epsilon < tMin*tMin) { return false; }
-  if (t - epsilon > tMax*tMax) { return false; }
+  if (t - epsilon < tMin) { return false; }
+  if (t - epsilon > tMax) { return false; }
 
   ///////////////////////////////////////////////////////////////////////////
   // 4. Ray has hit triangle. Return hit data.
@@ -162,6 +166,8 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   tOut = t - 2*epsilon; // epsilon offset
   uOut = uBary;
   vOut = vBary;
+
+  std::cout << "Triangle hit" << std::endl;
 
   return true;
 }
@@ -343,13 +349,13 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   // Precompute invDir = 1/direction once per ray -- AABB::intersect expects
   // it, and recomputing per node puts three divisions in the hot loop.
 
-  std::cout << "Entered BVH::intersect" << std::endl;
+  // std::cout << "Entered BVH::intersect" << std::endl;
 
   // sanity check
   if (tMin + 3*1e-6 > tMax) { return false; }
   if (nodes.size() == 0) { return false; }
 
-  std::cout << "Passed sanity checks" << std::endl;
+  // std::cout << "Passed sanity checks" << std::endl;
 
   Node node = nodes.at(0);
   // avoids divisions in the intersect hot loops.
@@ -373,7 +379,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   std::vector<Node> treeStack;
   treeStack.push_back(node);
 
-  std::cout << "Pre-loop checks passed." << std::endl;
+  // std::cout << "Pre-loop checks passed." << std::endl;
   while (treeStack.size() > 0) {
     node = treeStack.at(treeStack.size() - 1);
     treeStack.pop_back();
@@ -410,11 +416,15 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
                 << "\tendIndex = " << endIndex << "\n"
                 << "\tindices.size() - 1 = " << indices.size() - 1 
                 << std::endl;
+      std::cout << "Exiting with false" << std::endl;
+      return false;
     }
     if (indices.at(endIndex) > tris.size() - 1) { std::cout << "indices.at(endIndex) is greater than tris.size() - 1: \n"
                 << "\tindices.at(endIndex) = " << endIndex << "\n"
                 << "\ttris.size() - 1 = " << tris.size() - 1 
                 << std::endl;
+      std::cout << "Exiting with false" << std::endl;
+      return false;
     }
 
     // endIndex is not being used correclty. It is the index for the triangle index stored in indices. 
@@ -453,21 +463,21 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   }
 
   if (nearestTriIndex < 0) {
-    std::cout << "Completed intersection loop. NO HIT.\n"
-              << "Exiting BVH::intersect(). return false.\n" << std::endl;
+    //std::cout << "Completed intersection loop. NO HIT.\n"
+    //          << "Exiting BVH::intersect(). return false.\n" << std::endl;
     return false; 
   }
 
-  std::cout << "Completed intersection loop with hit. About to call fillTriangleHit().\n" << std::endl;
+  // std::cout << "Completed intersection loop with hit. About to call fillTriangleHit().\n" << std::endl;
 
   out.hit = true;
-  fillTriangleHit(tris.at(nearestTriIndex),
+  fillTriangleHit(tris.at(indices.at(nearestTriIndex)),
                   nearestTriIndex,
                   ray,
                   tOutCached, uOutCached, vOutCached,
                   out);
 
-  std::cout << "Exiting BVH::intersect(). return true." << std::endl;
+  // std::cout << "Exiting BVH::intersect(). return true." << std::endl;
   return true;
 }
 
