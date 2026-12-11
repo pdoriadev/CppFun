@@ -150,7 +150,7 @@ glm::vec3 RayTracer::traceRay(const Ray &ray, int depth) const {
     //std::cout << "traceray no hit. return background" << std::endl;
     return settings.background;
   }
-  std::cout << "traceRay hit" << std::endl;
+  // std::cout << "traceRay hit" << std::endl;
   return shade(hit, ray, depth);
 }
 
