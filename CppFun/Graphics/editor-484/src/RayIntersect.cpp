@@ -66,8 +66,8 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
   float currentMax = INFINITY;
 
   for (int i = 0; i < 3; ++i) {
-    float const testMin = (mn[i] - r.origin[i]) * invDir[i];
-    float const testMax = (mx[i] - r.origin[i]) * invDir[i];
+    float testMin = (mn[i] - r.origin[i]) * invDir[i];
+    float testMax = (mx[i] - r.origin[i]) * invDir[i];
 
     // max of possible mins
     currentMin = glm::max(glm::min(testMin, currentMin), glm::min(testMax, currentMin));
@@ -208,7 +208,7 @@ int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int st
   //////////////////////////////////////////////////////////////////////////
   // 0. push a new node to the nodes vector and cache the new node's index.
 
-  std::cout << "Entered build recursive." << std::endl;
+  std::cout << "Entered BRUTE-FORCE build. No recursive." << std::endl;
 
   int nodeIndex = nodes.size();
   nodes.push_back(Node());
@@ -257,9 +257,9 @@ int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int st
     indices.push_back(i);
   }
   nodes.at(nodeIndex).start = 0;
-  nodes.at(nodeIndex).count = indices.size() - 1;
+  nodes.at(nodeIndex).count = indices.size();
 
-  std::cout << "Exiting build recursive." << std::endl;
+  std::cout << "Exiting BRUTE-FORCE build. recursive." << std::endl;
 
   return nodeIndex;
 }
@@ -402,13 +402,13 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   glm::vec3 const inverseRayDir = 1.0f / ray.direction;
 
   // update tMin and tMax based on root volume's bounds
-  for (int i = 0; i < 3; ++i) {
+ /* for (int i = 0; i < 3; ++i) {
     float testMin = (node.box.mn[i] - ray.origin[i]) * inverseRayDir[i];
     float testMax = (node.box.mn[i] - ray.origin[i]) * inverseRayDir[i];
     tMin = glm::max(glm::min(testMin, tMin), glm::min(testMax, tMin));
     tMax = glm::min(glm::max(testMin, tMax), glm::max(testMax, tMax));
   }
-
+*/
   if (tMin + 3*1e-6 > tMax) {
     std::cout << "ERROR - BVH::intersect(). Bad BVH? Or bad tMin/tMax calculation?" << std::endl;
     return false;
@@ -417,26 +417,30 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   int nearestTriIndex = -1;
   float tOutCached(-1.0f), uOutCached(-1.0f), vOutCached(-1.0f);
   std::vector<Node> treeStack;
-  treeStack.push_back(node);
-
+  treeStack.reserve(nodes.size());
+  // treeStack.push_back(node);
+  for(int i = 0; i < nodes.size(); ++i) {
+    treeStack.push_back(nodes.at(i));
+  }
   // std::cout << "Pre-loop checks passed." << std::endl;
   while (treeStack.size() > 0) {
     node = treeStack.at(treeStack.size() - 1);
     treeStack.pop_back();
+    if (node.count == 0) continue;
  
     //////////////////////////////////////////////////////////////////////
     // Leaf and Internal Node - Box-intersect check
     float const currentTMax = tOutCached < 0 ? tMax : tOutCached;
-    bool boxHit = node.box.intersect(ray,
+    /*bool boxHit = node.box.intersect(ray,
                                          inverseRayDir,
                                          tMin,
                                          currentTMax);
 
     if (boxHit == false) continue;
- 
+*/
     //////////////////////////////////////////////////////////////////////
     // internal node
-    if (node.count == 0) {
+    /*if (node.count == 0) {
       if (node.right > 0) { 
         treeStack.push_back(nodes.at(node.right));
       }
@@ -446,7 +450,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
       }
 
       continue;
-    }
+    }*/
 
     /////////////////////////////////////////////////////////////
     // leaf node
