@@ -174,7 +174,7 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
 
 // ----------------------------------------------------------------- BVH ----
 
-int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int start,
+int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
                         int count, int depth) {
   // TODO(bvh): build one node -- bound it, decide leaf or split, recurse
   // Build the subtree covering indices[start .. start+count) and return the
@@ -259,7 +259,7 @@ int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int st
   nodes.at(nodeIndex).start = 0;
   nodes.at(nodeIndex).count = indices.size();
 
-  std::cout << "Exiting BRUTE-FORCE build. recursive." << std::endl;
+  std::cout << "Exiting BRUTE-FORCE build. No recursive." << std::endl;
 
   return nodeIndex;
 }
@@ -271,7 +271,7 @@ int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int st
 // start param - start of indices range for this volume.
 // count param - the number of tris in the calling internal node's AABB.
 // depth param - number of recursive calls down. increment by 1 each call down. 
-int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
+int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int start,
                         int count, int depth) {
   std::cout << "Entered build recursive." << std::endl;
   std::cout << "start: " << start << "    " 
