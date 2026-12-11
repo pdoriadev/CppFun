@@ -405,16 +405,23 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
     /////////////////////////////////////////////////////////////
     // leaf node
     int const endIndex = node.start + node.count;
-    // sanity check
-    if (endIndex > tris.size() - 1) { std::cout << "endIndex is greater than indices.size() - 1: \n"
+    // index bounds sanity checks
+    if (endIndex > indices.size() - 1) { std::cout << "endIndex is greater than indices.size() - 1: \n"
                 << "\tendIndex = " << endIndex << "\n"
                 << "\tindices.size() - 1 = " << indices.size() - 1 
                 << std::endl;
     }
+    if (indices.at(endIndex) > tris.size() - 1) { std::cout << "indices.at(endIndex) is greater than tris.size() - 1: \n"
+                << "\tindices.at(endIndex) = " << endIndex << "\n"
+                << "\ttris.size() - 1 = " << tris.size() - 1 
+                << std::endl;
+    }
 
+    // endIndex is not being used correclty. It is the index for the triangle index stored in indices. 
     for (int i = node.start; i < endIndex; ++i) {
       float tOut(-1.0f), uOut(-1.0f), vOut(-1.0f);
-      out.hit = intersectTriangle(tris.at(i),
+
+      out.hit = intersectTriangle(tris.at(indices.at(i)),
                                   ray,
                                   tMin,
                                   tMax,
@@ -447,11 +454,11 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
 
   if (nearestTriIndex < 0) {
     std::cout << "Completed intersection loop. NO HIT.\n"
-              << "Exiting BVH::intersect(). return false." << std::endl;
+              << "Exiting BVH::intersect(). return false.\n" << std::endl;
     return false; 
   }
 
-  std::cout << "Completed intersection loop with hit. About to call fillTriangleHit()." << std::endl;
+  std::cout << "Completed intersection loop with hit. About to call fillTriangleHit().\n" << std::endl;
 
   out.hit = true;
   fillTriangleHit(tris.at(nearestTriIndex),
