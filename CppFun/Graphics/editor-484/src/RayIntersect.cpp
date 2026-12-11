@@ -62,8 +62,8 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
   // Do they provide a bounds?
   // Are they hint variables?
 
-  float currentMin = INFINITY;
-  float currentMax = -INFINITY;
+  float currentMin = -INFINITY;
+  float currentMax = INFINITY;
 
   for (int i = 0; i < 3; ++i) {
     float const testMin = (mn[i] - r.origin[i]) * invDir[i];
@@ -73,25 +73,17 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
     currentMin = glm::max(glm::min(testMin, currentMin), glm::min(testMax, currentMin));
     // min of possible maxs
     currentMax = glm::min(glm::max(testMin, currentMax), glm::max(testMax, currentMax));
-
-    if (tMin > tMax) {
-      return false;
-    }
   }
 
-  // false - intersection is not in [tMin, tMax]
-  bool const aboveMin = currentMin > tMin;
-  bool const belowMax = currentMax < tMax;
-  // false - interval has flipped.
   bool const minBelowMax = currentMin < currentMax;
   // false - box is flat.
-  bool const nonFlatBox = minBelowMax && currentMin + 5*1e-6 < currentMax;
+  bool const nonFlatBox = currentMin + 5*1e-6 < currentMax;
 
 /*  if (aboveMin && belowMax && minBelowMax && nonFlatBox) {
     std::cout << "AABB HIT" << std::endl;
   }
  */
-  return aboveMin && belowMax && minBelowMax && nonFlatBox;
+  return minBelowMax && nonFlatBox;
 }
 
 // ------------------------------------------------------------ triangle ----
@@ -319,7 +311,7 @@ int BVH::buildRecursive_non_brute_force (const std::vector<RayTriangle> &tris, i
   };
 
   // Sort tri indices based on box's largest axis. Use lambda.
-  int const mid = (int)((start+count) * 0.5); // avoids division.
+  int const mid = (int)(start + count * 0.5); // avoids division.
   // https://en.cppreference.com/cpp/algorithm/nth_element
   std::nth_element(indices.begin() + start, 
                    indices.begin() + mid,
