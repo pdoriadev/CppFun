@@ -17,12 +17,12 @@
 // covered by this topic; if they are meant to be part of the assignment they
 // need a topic of their own. See ASSIGNMENTS.md, A6.
 
-#include "RayTracer.h"
-#include "Lighting.h"
-#include "TextureCache.h"
+#include "../include/RayTracer.h"
+#include "../include/Lighting.h"
+#include "../include/TextureCache.h"
 
-#include "Shape.h"
-#include "SceneLight.h"
+#include "../include/Shape.h"
+#include "../include/SceneLight.h"
 
 #include <cmath>
 #include <algorithm>
@@ -77,6 +77,9 @@ glm::vec3 RayTracer::shade(const Hit& hit, const Ray& ray, int depth) const {
     // wrong: near a silhouette it can lie almost in the triangle's plane,
     // so the nudge slides along the face instead of clearing it, and the
     // ray re-hits the surface it just left. That is what surface acne is.
+    
+    // set base color
     (void)hit; (void)ray; (void)depth;
-    return glm::vec3(0.0f);
+    //if (hit.hit == true) return glm::vec3(1.0f);
+    return glm::vec3(1.0f);
 }
