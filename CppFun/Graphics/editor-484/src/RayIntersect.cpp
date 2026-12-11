@@ -97,7 +97,12 @@ bool AABB::intersect(const Ray &r, const glm::vec3 &invDir, float tMin,
 //    - Parameterization of ray and triangle vector
 //      O - V0 = -tD + u(V1 - V0) + v(V2 - V0)
 //      rayOrigin - triOrigin = -t*rayDirection + u*(edge1) + v*(edge2)
+// https://docs.pyvista.org/examples/99-advanced/ray_trace_moeller.html
+// https://en.wikipedia.org/wiki/M%C3%B6ller%E2%80%93Trumbore_intersection_algorithm
+// NOT Moller-Trumbore but still helpful
+//  https://alelievr.github.io/Modern-Rendering-Introduction/TriangleIntersection/
 //
+// 3Blue1Brown's explanation for a determinant: https://www.3blue1brown.com/lessons/determinant/
 bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
                        float tMax, float &tOut, float &uOut, float &vOut) {
   // TODO(bvh): Moller-Trumbore ray/triangle intersection
