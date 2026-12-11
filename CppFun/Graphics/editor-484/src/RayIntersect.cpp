@@ -175,7 +175,7 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   uOut = uBary;
   vOut = vBary;
 
-  std::cout << "Triangle hit" << std::endl;
+  std::cout << "Triangle hit ===========================" << std::endl;
 
   return true;
 }
