@@ -134,31 +134,39 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
   // parallel ray check. ray is parallel to triangle plane. Possible infinite solutions. 
   float const epsilon = 1e-6;
   if (det < epsilon && det > -epsilon) {
+    std::cout << "det is too close to zero: " << det << std::endl;
     return false; 
   }
 
   ///////////////////////////////////////////////////////////////////////////
   // 2. Compute determinant ratios u and v.
-  float const inverseDet = 1 / det;
+ 
   glm::vec3 const v0rayOrigin = ray.origin - tri.v0;
   glm::vec3 const cross_v0rayOrigin_edge1 = glm::cross(v0rayOrigin, edge1);
   
-  float const uBary = glm::dot(v0rayOrigin, cross_dir_edge2) * inverseDet;
-  if (uBary < 0 || uBary > 1) {
+  float uBary = glm::dot(v0rayOrigin, cross_dir_edge2);
+  if (uBary < 0 || uBary > det) {
+    std::cout << "u is invalid: " << uBary << std::endl;
+    float const mag = glm::sqrt((glm::dot(ray.direction, ray.direction)));
+    std::cout << "determinant: " << det << std::endl;
     return false; // outside triangle.
   }
 
-  float const vBary = glm::dot(ray.direction, cross_v0rayOrigin_edge1) * inverseDet;
-  if (vBary < 0 || uBary + vBary > 1) {
+  float vBary = glm::dot(ray.direction, cross_v0rayOrigin_edge1);
+  if (vBary < 0 || uBary + vBary > det) {
+    std::cout << "v is invalid: " << vBary << std::endl;
     return false; // outside triangle.
   }
 
   ///////////////////////////////////////////////////////////////////////////
   // 3. Check for valid t.
 
+  float const inverseDet = 1.0f / det;
+  uBary *= inverseDet;
+  vBary *= inverseDet;
   float const t = glm::dot(edge2, cross_v0rayOrigin_edge1) * inverseDet;
-  if (t - epsilon < tMin) { return false; }
-  if (t - epsilon > tMax) { return false; }
+  if (t - epsilon < tMin) { std::cout << "t is less than tMin. t: " << t << ". tMin: " << tMin << std::endl; return false; }
+  if (t - epsilon > tMax) { std::cout << "t is greater than tMax. t: " << t << ". tMax: " << tMax << std::endl; return false; }
 
   ///////////////////////////////////////////////////////////////////////////
   // 4. Ray has hit triangle. Return hit data.
