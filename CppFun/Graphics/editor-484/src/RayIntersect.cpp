@@ -174,7 +174,7 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
 
 // ----------------------------------------------------------------- BVH ----
 
-int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
+int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int start,
                         int count, int depth) {
   // TODO(bvh): build one node -- bound it, decide leaf or split, recurse
   // Build the subtree covering indices[start .. start+count) and return the
@@ -271,25 +271,46 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
 // start param - start of indices range for this volume.
 // count param - the number of tris in the calling internal node's AABB.
 // depth param - number of recursive calls down. increment by 1 each call down. 
-int BVH::buildRecursive_non_brute_force (const std::vector<RayTriangle> &tris, int start,
+int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
                         int count, int depth) {
+  std::cout << "Entered build recursive." << std::endl;
+  std::cout << "start: " << start << "    " 
+            << "count: " << count << "    "
+            << "depth: " << depth 
+            << std::endl;
+            
+
   ////////////////////////////////////////////////////////////////////////
   // 1. Build node.
   int nodeIndex = static_cast<int>(nodes.size());
   nodes.push_back(Node());
   nodes.at(nodeIndex).start = start;
+  //std::cout <<"pre-expand box." << std::endl;
   for (int i = start; i < start+count; ++i) {
     RayTriangle tri = tris.at(indices.at(i));
     nodes.at(nodeIndex).box.expand(tri.v0);
     nodes.at(nodeIndex).box.expand(tri.v1);
     nodes.at(nodeIndex).box.expand(tri.v2);
   }
-
+  //std::cout <<"expanded box." << std::endl;
   ////////////////////////////////////////////////////////////////////////
   // EXIT - Leaf node
   if (count <= 4 || depth > 100) {
     nodes.at(nodeIndex).count = count;
-
+    std::cout << "Exiting build recursive. LEAF." << std::endl;
+    std::cout << "start: " << start << "    " 
+              << "count: " << count << "    "
+              << "depth: " << depth 
+              << std::endl;
+    std::string nodesVectorStr = " [ ";
+    for(int i = start; i < start + count; ++i) {
+      nodesVectorStr += std::to_string(indices.at(i));
+      if (i+1 < start+count) nodesVectorStr += ", ";
+    }
+    nodesVectorStr += " ]";
+    std::cout << nodesVectorStr
+              << "\n=============================================="
+              << std::endl;
     return nodeIndex;
   }
 
@@ -311,11 +332,11 @@ int BVH::buildRecursive_non_brute_force (const std::vector<RayTriangle> &tris, i
   };
 
   // Sort tri indices based on box's largest axis. Use lambda.
-  int const mid = (int)(start + count * 0.5); // avoids division.
+  int const mid = start + (int)(count * 0.5); // avoids division.
   // https://en.cppreference.com/cpp/algorithm/nth_element
   std::nth_element(indices.begin() + start, 
                    indices.begin() + mid,
-                   indices.begin() + start+count,
+                   indices.begin() + start+count, // exclusive?
                    partitionByLargestAxis);
  
   /////////////////////////////////////////////////////////////////////////
@@ -323,8 +344,27 @@ int BVH::buildRecursive_non_brute_force (const std::vector<RayTriangle> &tris, i
  
   // TODO ????? - count is originally passed in from BVH.cpp. It equals tris.size(). That's one number greater than the last index. 
   //    BREAKS THIS? OUT OF BOUNDS??
-  nodes.at(nodeIndex).left = buildRecursive_non_brute_force(tris, start, mid , depth+1);
-  nodes.at(nodeIndex).right = buildRecursive_non_brute_force(tris, mid+1, start + count - (mid+1), depth+1);
+  //    start is inclusive.
+  //    count is exclusive.
+  //    Index Bounds = [start, start+count-1] or [start, start+count)
+  nodes.at(nodeIndex).left = buildRecursive(tris, start, mid - start, depth+1);
+  nodes.at(nodeIndex).right = buildRecursive(tris, mid, start + count - mid, depth+1);
+
+  // debug output
+  std::cout << "Exiting build recursive. INTERNAL." << std::endl;
+  std::cout << "start: " << start << "    " 
+            << "count: " << count << "    "
+            << "depth: " << depth 
+            << std::endl;
+  std::string nodesVectorStr = " [ ";
+  for(int i = start; i < start + count; ++i) {
+    nodesVectorStr += std::to_string(indices.at(i));
+    if (i+1 < start+count) nodesVectorStr += ", ";
+  }
+  nodesVectorStr += " ]";
+  std::cout << nodesVectorStr
+            << "\n=============================================="
+            << std::endl;
 
   return nodeIndex;
 }
@@ -410,7 +450,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
 
     /////////////////////////////////////////////////////////////
     // leaf node
-    int const endIndex = node.start + node.count;
+    int const endIndex = node.start + node.count - 1;
     // index bounds sanity checks
     if (endIndex > indices.size() - 1) { std::cout << "endIndex is greater than indices.size() - 1: \n"
                 << "\tendIndex = " << endIndex << "\n"

@@ -82,7 +82,7 @@ private:
 
   int buildRecursive(const std::vector<RayTriangle> &tris, int start, int count,
                      int depth);
-  int buildRecursive_non_brute_force (const std::vector<RayTriangle> &tris, int start,
+  int buildRecursive_brute_force (const std::vector<RayTriangle> &tris, int start,
                         int count, int depth);
 };
 
