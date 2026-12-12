@@ -282,6 +282,7 @@ int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int st
   std::cout << "start: " << start << "    " 
             << "count: " << count << "    "
             << "depth: " << depth 
+            << "node index: " << "????"
             << std::endl;
             
 
@@ -305,7 +306,8 @@ int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int st
     std::cout << "Exiting build recursive. LEAF." << std::endl;
     std::cout << "start: " << start << "    " 
               << "count: " << count << "    "
-              << "depth: " << depth 
+              << "depth: " << depth
+              << "node index: " << nodeIndex 
               << std::endl;
     std::string nodesVectorStr = " [ ";
     for(int i = start; i < start + count; ++i) {
@@ -357,9 +359,10 @@ int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int st
 
   // debug output
   std::cout << "Exiting build recursive. INTERNAL." << std::endl;
-  std::cout << "start: " << start << "    " 
+  std::cout << "start: " << start << "    "
             << "count: " << count << "    "
-            << "depth: " << depth 
+            << "depth: " << depth << "    "
+            << "node index: " << nodeIndex 
             << std::endl;
   std::string nodesVectorStr = " [ ";
   for(int i = start; i < start + count; ++i) {
@@ -477,7 +480,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
     }
 
     // endIndex is not being used correclty. It is the index for the triangle index stored in indices. 
-    for (int i = node.start; i < endIndex; ++i) {
+    for (int i = node.start; i <= endIndex; ++i) {
       float tOut(-1.0f), uOut(-1.0f), vOut(-1.0f);
 
       out.hit = intersectTriangle(tris.at(indices.at(i)),
@@ -539,6 +542,43 @@ bool BVH::occluded(const std::vector<RayTriangle> &tris, const Ray &ray,
   //
   // `ignore` is the shape the ray started from; skip its triangles. Without
   // that, a surface shadows itself and everything goes black.
+
+  if (nodes.size() == 0) return false;
+  if (tMin > tMax) return false;
+
+  std::vector<Node> treeStack = {nodes.at(0)};
+  treeStack.reserve(nodes.size() / 2);
+
+  glm::vec3 const invRay = 1.0f / ray.direction;
+  float last_t_hit = -1.0f;
+
+  Node node;
+  while(treeStack.size() > 0 && false) {
+    node = treeStack.at(treeStack.size() - 1);
+    treeStack.pop_back();
+
+    bool current_t_max = last_t_hit < 0 ? tMax : last_t_hit; 
+
+    ////////////////////////////////////////////////////////////////
+    // INTERNAL AND LEAF NODE
+    bool boxHit = node.box.intersect(ray, invRay, tMin, current_t_max);
+    if (boxHit == false) return false;
+
+    ///////////////////////////////////////////////////////////////
+    // INTERNAL NODE
+    if (node.count == 0) {
+      if (node.left > 0) { treeStack.push_back(nodes.at(node.left));}
+      if (node.right > 0) { treeStack.push_back(nodes.at(node.right));}
+      continue;
+    }
+
+    ////////////////////////////////////////////////////////////////
+    // LEAF NODE
+    int const endIndex = node.start + node.count - 1;
+    for (int i = 0; i <= endIndex; ++i) {
+
+    }
+  }
   (void)tris;
   (void)ray;
   (void)tMin;
