@@ -364,22 +364,23 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
   nodes.at(nodeIndex).left = buildRecursive(tris, start, mid - start, depth+1);
   nodes.at(nodeIndex).right = buildRecursive(tris, mid, start + count - mid, depth+1);
 
-  // debug output
-  std::cout << "Exiting build recursive. INTERNAL." << std::endl;
-  std::cout << "start: " << start << "    "
-            << "count: " << count << "    "
-            << "depth: " << depth << "    "
-            << "node index: " << nodeIndex 
-            << std::endl;
-  std::string nodesVectorStr = " [ ";
-  for(int i = start; i < start + count; ++i) {
-    nodesVectorStr += std::to_string(indices.at(i));
-    if (i+1 < start+count) nodesVectorStr += ", ";
+  if (DEBUG) {
+    std::cout << "Exiting build recursive. INTERNAL." << std::endl;
+    std::cout << "start: " << start << "    "
+              << "count: " << count << "    "
+              << "depth: " << depth << "    "
+              << "node index: " << nodeIndex 
+              << std::endl;
+    std::string nodesVectorStr = " [ ";
+    for(int i = start; i < start + count; ++i) {
+      nodesVectorStr += std::to_string(indices.at(i));
+      if (i+1 < start+count) nodesVectorStr += ", ";
+    }
+    nodesVectorStr += " ]";
+    std::cout << nodesVectorStr
+              << "\n=============================================="
+              << std::endl;
   }
-  nodesVectorStr += " ]";
-  std::cout << nodesVectorStr
-            << "\n=============================================="
-            << std::endl;
 
   return nodeIndex;
 }
@@ -618,6 +619,10 @@ float BVH::transmittance(const std::vector<RayTriangle> &tris, const Ray &ray,
   //
   // Returning 1.0f is the no-shadow checkpoint; returning
   // occluded(...) ? 0.0f : 1.0f gives you hard shadows to build on.
+
+  float allTransparency = 1.0f;
+
+  float const transparency = tris.at(0).shape->getMaterial().transparency; // 0 = opaque. 1.0 = transparent.
   (void)tris;
   (void)ray;
   (void)tMin;
