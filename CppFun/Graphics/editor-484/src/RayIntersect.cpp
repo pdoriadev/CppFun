@@ -179,7 +179,7 @@ bool intersectTriangle(const RayTriangle &tri, const Ray &ray, float tMin,
 
 // ----------------------------------------------------------------- BVH ----
 
-int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
+int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int start,
                         int count, int depth) {
   // TODO(bvh): build one node -- bound it, decide leaf or split, recurse
   // Build the subtree covering indices[start .. start+count) and return the
@@ -276,7 +276,7 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
 // start param - start of indices range for this volume.
 // count param - the number of tris in the calling internal node's AABB.
 // depth param - number of recursive calls down. increment by 1 each call down. 
-int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int start,
+int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
                         int count, int depth) {
   std::cout << "Entered build recursive." << std::endl;
   std::cout << "start: " << start << "    " 
@@ -410,13 +410,13 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   glm::vec3 const inverseRayDir = 1.0f / ray.direction;
 
   // update tMin and tMax based on root volume's bounds
- /* for (int i = 0; i < 3; ++i) {
+  for (int i = 0; i < 3; ++i) {
     float testMin = (node.box.mn[i] - ray.origin[i]) * inverseRayDir[i];
     float testMax = (node.box.mn[i] - ray.origin[i]) * inverseRayDir[i];
     tMin = glm::max(glm::min(testMin, tMin), glm::min(testMax, tMin));
     tMax = glm::min(glm::max(testMin, tMax), glm::max(testMax, tMax));
   }
-*/
+
   if (tMin + 3*1e-6 > tMax) {
     std::cout << "ERROR - BVH::intersect(). Bad BVH? Or bad tMin/tMax calculation?" << std::endl;
     return false;
@@ -426,7 +426,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
   float tOutCached(-1.0f), uOutCached(-1.0f), vOutCached(-1.0f);
   std::vector<Node> treeStack;
   treeStack.reserve(nodes.size());
-  // treeStack.push_back(node);
+  treeStack.push_back(node);
   for(int i = 0; i < nodes.size(); ++i) {
     treeStack.push_back(nodes.at(i));
   }
@@ -439,16 +439,13 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
     //////////////////////////////////////////////////////////////////////
     // Leaf and Internal Node - Box-intersect check
     float const currentTMax = tOutCached < 0 ? tMax : tOutCached;
-    /*bool boxHit = node.box.intersect(ray,
-                                         inverseRayDir,
-                                         tMin,
-                                         currentTMax);
 
+    bool boxHit = node.box.intersect(ray, inverseRayDir, tMin, currentTMax);
     if (boxHit == false) continue;
-*/
+
     //////////////////////////////////////////////////////////////////////
     // internal node
-    /*if (node.count == 0) {
+    if (node.count == 0) {
       if (node.right > 0) { 
         treeStack.push_back(nodes.at(node.right));
       }
@@ -458,7 +455,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
       }
 
       continue;
-    }*/
+    }
 
     /////////////////////////////////////////////////////////////
     // leaf node
