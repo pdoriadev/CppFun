@@ -78,21 +78,46 @@ glm::vec3 RayTracer::shade(const Hit& hit, const Ray& ray, int depth) const {
   // so the nudge slides along the face instead of clearing it, and the
   // ray re-hits the surface it just left. That is what surface acne is.
   std::vector<SceneLightSample> lights = scene.getLights();
-  glm::vec3 color;
+
+  // DEFAULTS
+  glm::vec3 color(0.0f);
+  float transparency = 0.0f;
+
+  switch (settings.mode) {
+    case RayTraceSettings::RenderMode::Mode_RayTrace : {
+      if (settings.shadows) {
+        
+      }
+      if (settings.refractions) {
+        transparency = scene.transmittance(ray, hit.t, 1e+6, hit.shape);
+      }
+    }
+    break;
+
+    case RayTraceSettings::RenderMode::Mode_RayCast : { /* JUST USE PHONG WITH DEFAULTS */ } 
+    break;
+
+    default: return glm::vec3(0.0f); // INVALID CASE. returns black.
+  }
+
+  if (settings.mode == RayTraceSettings::RenderMode::Mode_RayTrace) {
+    if (settings.shadows) {
+
+    }
+  }
 
   for (int i = 0; i < lights.size(); ++i) {
     SceneLightSample l = lights.at(i);
     LightGeometry lightGeoResult = lightGeometry(l, hit.point);
-    glm::vec3 phong = phongContribution(l,
-                                        hit.shape->getMaterial(),
-                                        hit.shape->getBaseColor(),
-                                        hit.normal,
-                                        -ray.direction,
-                                        l.direction,
-                                        hit.t
-                                      );
+    color += phongContribution(l,
+                               hit.shape->getMaterial(),
+                               hit.shape->getBaseColor(),
+                               hit.normal,
+                               -ray.direction,
+                               lightGeoResult.direction,
+                               1.0f // TEMP VALUE. All light always hits 
+                               );
   }
 
-  
-  return glm::vec3(1.0f);
+  return glm::vec3(color);
 }
