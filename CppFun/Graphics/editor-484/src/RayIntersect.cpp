@@ -591,7 +591,7 @@ bool BVH::occluded(const std::vector<RayTriangle> &tris, const Ray &ray,
       bool triHit = intersectTriangle(tri, ray, tMin, current_t_max, 
                                       tOut, uOut, vOut);
 
-      if (triHit) return true;
+      if (triHit) return true; // has shadow
     }
   }
 
