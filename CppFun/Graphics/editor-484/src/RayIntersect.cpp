@@ -43,6 +43,8 @@
 #include <glm/matrix.hpp>
 #include <limits>
 
+bool const DEBUG = false;
+
 // ---------------------------------------------------------------- AABB ----
 
 // References
@@ -278,13 +280,14 @@ int BVH::buildRecursive_brute_force(const std::vector<RayTriangle> &tris, int st
 // depth param - number of recursive calls down. increment by 1 each call down. 
 int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
                         int count, int depth) {
-  std::cout << "Entered build recursive." << std::endl;
-  std::cout << "start: " << start << "    " 
-            << "count: " << count << "    "
-            << "depth: " << depth 
-            << "node index: " << "????"
-            << std::endl;
-            
+  if (DEBUG) {
+    std::cout << "Entered build recursive." << std::endl;
+    std::cout << "start: " << start << "    "
+              << "count: " << count << "    "
+              << "depth: " << depth << "    "
+              << "node index: " << "????"
+              << std::endl;
+  }
 
   ////////////////////////////////////////////////////////////////////////
   // 1. Build node.
@@ -303,21 +306,25 @@ int BVH::buildRecursive(const std::vector<RayTriangle> &tris, int start,
   // EXIT - Leaf node
   if (count <= 4 || depth > 100) {
     nodes.at(nodeIndex).count = count;
-    std::cout << "Exiting build recursive. LEAF." << std::endl;
-    std::cout << "start: " << start << "    " 
-              << "count: " << count << "    "
-              << "depth: " << depth
-              << "node index: " << nodeIndex 
-              << std::endl;
-    std::string nodesVectorStr = " [ ";
-    for(int i = start; i < start + count; ++i) {
-      nodesVectorStr += std::to_string(indices.at(i));
-      if (i+1 < start+count) nodesVectorStr += ", ";
+
+    if (DEBUG) {
+      std::cout << "Exiting build recursive. LEAF." << std::endl;
+      std::cout << "start: " << start << "    " 
+                << "count: " << count << "    "
+                << "depth: " << depth
+                << "node index: " << nodeIndex 
+                << std::endl;
+      std::string nodesVectorStr = " [ ";
+      for(int i = start; i < start + count; ++i) {
+        nodesVectorStr += std::to_string(indices.at(i));
+        if (i+1 < start+count) nodesVectorStr += ", ";
+      }
+      nodesVectorStr += " ]";
+      std::cout << nodesVectorStr
+                << "\n=============================================="
+                << std::endl;
     }
-    nodesVectorStr += " ]";
-    std::cout << nodesVectorStr
-              << "\n=============================================="
-              << std::endl;
+
     return nodeIndex;
   }
 
@@ -461,14 +468,16 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
     // leaf node
     int const endIndex = node.start + node.count - 1;
     // index bounds sanity checks
-    if (endIndex > indices.size() - 1) { std::cout << "endIndex is greater than indices.size() - 1: \n"
+    if (endIndex > indices.size() - 1) { 
+      std::cout << "endIndex is greater than indices.size() - 1: \n"
                 << "\tendIndex = " << endIndex << "\n"
                 << "\tindices.size() - 1 = " << indices.size() - 1 
                 << std::endl;
       std::cout << "Exiting with false" << std::endl;
       return false;
     }
-    if (indices.at(endIndex) > tris.size() - 1) { std::cout << "indices.at(endIndex) is greater than tris.size() - 1: \n"
+    if (indices.at(endIndex) > tris.size() - 1) { 
+      std::cout << "indices.at(endIndex) is greater than tris.size() - 1: \n"
                 << "\tindices.at(endIndex) = " << endIndex << "\n"
                 << "\ttris.size() - 1 = " << tris.size() - 1 
                 << std::endl;
@@ -480,10 +489,7 @@ bool BVH::intersect(const std::vector<RayTriangle> &tris, const Ray &ray,
     for (int i = node.start; i <= endIndex; ++i) {
       float tOut(-1.0f), uOut(-1.0f), vOut(-1.0f);
 
-      out.hit = intersectTriangle(tris.at(indices.at(i)),
-                                  ray,
-                                  tMin,
-                                  currentTMax,
+      out.hit = intersectTriangle(tris.at(indices.at(i)), ray, tMin, currentTMax,
                                   tOut, uOut, vOut);
 
       if (out.hit == false) continue;
@@ -547,22 +553,27 @@ bool BVH::occluded(const std::vector<RayTriangle> &tris, const Ray &ray,
   treeStack.reserve(nodes.size() / 2);
 
   glm::vec3 const invRay = 1.0f / ray.direction;
-  float last_t_hit = -1.0f;
+  float current_t_max = tMax;
 
   Node node;
   while(treeStack.size() > 0 && false) {
     node = treeStack.at(treeStack.size() - 1);
     treeStack.pop_back();
 
-    bool current_t_max = last_t_hit < 0 ? tMax : last_t_hit; 
-
     ////////////////////////////////////////////////////////////////
-    // INTERNAL AND LEAF NODE
+    // INTERNAL AND LEAF NODE - BOX INTERSECT
     bool boxHit = node.box.intersect(ray, invRay, tMin, current_t_max);
     if (boxHit == false) return false;
 
+    for (int c = 0; c < 3; ++c) {
+      float const minTest = node.box.mn[c] - ray.origin[c] * invRay[c];
+      float const maxTest = node.box.mn[c] - ray.origin[c] * invRay[c];
+      current_t_max = glm::min(glm::max(current_t_max, minTest), 
+                               glm::max(current_t_max, maxTest));
+    }
+
     ///////////////////////////////////////////////////////////////
-    // INTERNAL NODE
+    // INTERNAL NODE - PUSH CHILD NODES
     if (node.count == 0) {
       if (node.left > 0) { treeStack.push_back(nodes.at(node.left));}
       if (node.right > 0) { treeStack.push_back(nodes.at(node.right));}
@@ -570,19 +581,21 @@ bool BVH::occluded(const std::vector<RayTriangle> &tris, const Ray &ray,
     }
 
     ////////////////////////////////////////////////////////////////
-    // LEAF NODE
+    // LEAF NODE - TRI INTERSECT
     int const endIndex = node.start + node.count - 1;
-    for (int i = 0; i <= endIndex; ++i) {
+    for (int i = node.start; i <= endIndex; ++i) {
+      RayTriangle tri = tris.at(indices.at(i));
+      if (tri.shape == ignore) continue;
 
+      float uOut, vOut, tOut;
+      bool triHit = intersectTriangle(tri, ray, tMin, current_t_max, 
+                                      tOut, uOut, vOut);
+
+      if (triHit) return true;
     }
   }
-  (void)tris;
-  (void)ray;
-  (void)tMin;
-  (void)tMax;
-  (void)ignore;
-  return false; // nothing occludes anything: the scene renders with no
-                // shadows at all, which is a useful first checkpoint
+
+  return false; // no shadows
 }
 
 float BVH::transmittance(const std::vector<RayTriangle> &tris, const Ray &ray,
