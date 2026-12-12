@@ -100,9 +100,10 @@ glm::vec3 phongContribution(const SceneLightSample& light,
 
     glm::vec3 const ambient = mat.ambient * light.ambient;
 
-    glm::vec3 const diffuse = mat.diffuse * light.diffuse * glm::max(0.0f, glm::dot(normal, lightDir)) * reach;
+    float const dot_normal_light = glm::max(0.0f, glm::dot(normal, -lightDir));
+    glm::vec3 const diffuse = mat.diffuse * light.diffuse * dot_normal_light * reach;
  
-    glm::vec3 const reflection = lightDir - 2 * glm::dot(normal, lightDir) * normal;
+    glm::vec3 const reflection = lightDir - 2.0f * normal * glm::dot(normal, lightDir);
     float const reflectionViewDot = glm::dot(reflection, viewDir);
     glm::vec3 const specular = mat.specular * light.specular * std::powf(reflectionViewDot, mat.shininess);
 
