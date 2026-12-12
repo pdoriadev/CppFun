@@ -558,16 +558,13 @@ bool BVH::occluded(const std::vector<RayTriangle> &tris, const Ray &ray,
 
   Node node;
   while(treeStack.size() > 0) {
-    //std::cout << "top of occluded() loop." << std::endl;
     node = treeStack.at(treeStack.size() - 1);
     treeStack.pop_back();
 
     ////////////////////////////////////////////////////////////////
     // INTERNAL AND LEAF NODE - BOX INTERSECT
     bool boxHit = node.box.intersect(ray, invRay, tMin, current_t_max);
-    //std::cout << "Attempting box hit." << std::endl;
     if (boxHit == false) return false;
-    //std::cout << "Hit box." << std::endl;
 
     for (int c = 0; c < 3; ++c) {
       float const minTest = node.box.mn[c] - ray.origin[c] * invRay[c];
@@ -595,7 +592,9 @@ bool BVH::occluded(const std::vector<RayTriangle> &tris, const Ray &ray,
       bool triHit = intersectTriangle(tri, ray, tMin, current_t_max, 
                                       tOut, uOut, vOut);
       if (triHit) {
-        std::cout << "Attempted tri hit in occluded. Result: " << triHit << std::endl;
+        if (DEBUG) {
+          std::cout << "occluded() ray hit" << std::endl;
+        }
         return true; // has shadow
       }
     }
