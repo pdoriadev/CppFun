@@ -88,11 +88,9 @@ glm::vec3 RayTracer::shade(const Hit& hit, const Ray& ray, int depth) const {
     // DEFAULTS
     float reach = 1.0f;
     float tMin = 1e-6;
-    float tMax = 1e+6;
 
     switch (settings.mode) {
       case RayTraceSettings::RenderMode::Mode_RayTrace : {
- 
         Ray const shadowRay (l.position + (hit.geoNormal * 0.05f),
                             lightGeoResult.direction);
 
@@ -124,17 +122,12 @@ glm::vec3 RayTracer::shade(const Hit& hit, const Ray& ray, int depth) const {
       }
       break;
 
-      case RayTraceSettings::RenderMode::Mode_RayCast : { /* JUST USE PHONG WITH DEFAULTS */ } 
+      case RayTraceSettings::RenderMode::Mode_RayCast : { /* USE PHONG WITH DEFAULTS */ } 
       break;
 
       default: return glm::vec3(0.0f); // INVALID CASE. returns black.
     }
 
-    if (settings.mode == RayTraceSettings::RenderMode::Mode_RayTrace) {
-      if (settings.shadows) {
-
-      }
-    }
 
     color += phongContribution(l,
                                hit.shape->getMaterial(),
@@ -142,7 +135,7 @@ glm::vec3 RayTracer::shade(const Hit& hit, const Ray& ray, int depth) const {
                                hit.normal,
                                -ray.direction,
                                lightGeoResult.direction,
-                               reach // TEMP VALUE. All light always hits 
+                               reach
                                );
   }
 
