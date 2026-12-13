@@ -91,7 +91,7 @@ glm::vec3 RayTracer::shade(const Hit& hit, const Ray& ray, int depth) const {
 
     switch (settings.mode) {
       case RayTraceSettings::RenderMode::Mode_RayTrace : {
-        Ray const shadowRay (l.position + (hit.geoNormal * 0.05f),
+        Ray const shadowRay (l.position + (hit.geoNormal * 0.1f),
                             lightGeoResult.direction);
 
         bool shadowed = false;
@@ -104,40 +104,65 @@ glm::vec3 RayTracer::shade(const Hit& hit, const Ray& ray, int depth) const {
           if (settings.shadows) reach = 0.0f;
           if (settings.transparentShadows == false) break; 
           reach = scene.transmittance(shadowRay, tMin, lightGeoResult.distance, hit.shape);
-          // std::cout << "shadow ray. reach = " << reach << std::endl;
 
           break;
         }
 
-        while (settings.reflections) {
-
-
-          break;
-        }
-
-        if (settings.refractions) {
-
-          break;
-        }
+        break;
       }
-      break;
 
-      case RayTraceSettings::RenderMode::Mode_RayCast : { /* USE PHONG WITH DEFAULTS */ } 
-      break;
+      case RayTraceSettings::RenderMode::Mode_RayCast : {
+        break; // USE PHONG DEFAULTS
+      }
 
       default: return glm::vec3(0.0f); // INVALID CASE. returns black.
     }
 
-
     color += phongContribution(l,
-                               hit.shape->getMaterial(),
-                               hit.shape->getBaseColor(),
-                               hit.normal,
-                               -ray.direction,
-                               lightGeoResult.direction,
-                               reach
-                               );
+                            hit.shape->getMaterial(),
+                            hit.shape->getBaseColor(),
+                            hit.normal,
+                            -ray.direction,
+                            lightGeoResult.direction,
+                            reach
+                            );
+  } // end of light loop
+
+  if (settings.mode == RayTraceSettings::RenderMode::Mode_RayCast) {
+    return color;
   }
 
-  return glm::vec3(color);
+  // std::cout << "pre-reflection. settings.mode is RayTrace: " << (int)(settings.mode == RayTraceSettings::RenderMode::Mode_RayTrace) << std::endl;
+
+  while (settings.mode == RayTraceSettings::RenderMode::Mode_RayTrace) {
+    // NO REFLECTION OR REFRACTION
+    // std::cout << "pre-depth check" << std::endl;
+    if (depth >= settings.maxDepth) break;
+    // std::cout << "not met max depth. depth = " << depth << "." << std::endl;
+
+    while (settings.reflections) {
+      // calculate reflected direction. 
+      // cast recursive ray in the reflected direction. Multiply it by hit surface materials' reflectivity. Add it to the final color.
+      glm::vec3 reflectDir = ray.direction - 2 * glm::dot(ray.direction, hit.geoNormal) * hit.geoNormal;
+      Hit rHit;
+      Ray rRay = Ray(hit.point + hit.geoNormal * 0.05f, reflectDir);
+      scene.intersect(rRay, 1e-6, 1e+31, rHit);
+      if (rHit.hit == false) break;
+
+      glm::vec3 colorToAdd = hit.shape->getMaterial().reflectivity * shade(rHit, rRay, depth + 1);
+      // std::cout << "reflection hit. color to add = " << colorToAdd.r << ", " << colorToAdd.g << ", " << colorToAdd.b << std::endl;
+      color += colorToAdd;
+
+      break;
+    }
+
+    while (settings.refractions) {
+
+      break;
+    }
+
+    break;
+  }
+
+  return color;
 }

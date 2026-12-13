@@ -1,0 +1,75 @@
+editor-scene 1
+# Editor scene file. Plain text on purpose - safe to read and diff.
+
+[scene]
+shapeCounter=3
+
+[camera]
+position=-3.1636238 4.236919 3.780212
+target=0 0 0
+radius=6.5
+orbit=8.550816 0.70999986
+
+[render]
+mode=1
+background=0.1 0.1 0.1
+width=256
+height=256
+maxDepth=4
+samplesPerPixel=1
+shadows=0
+reflections=1
+refractions=0
+transparentShadows=0
+shadowBias=0.001
+
+[timeline]
+length=5
+loop=1
+
+[shape]
+type=Light
+id=1
+name=Light
+position=1.5 3 4
+rotation=0 0 0
+uniformScaling=1
+scale=1
+scaleXYZ=1 1 1
+colorIndex=30
+customColor=0 0 0
+material=1 1 1 32 0 0 1.5
+lightType=0
+enabled=1
+lightColor=1 1 1
+intensity=1
+scales=0.15 1 0.8
+direction=0 -1 0
+attenuation=1 0 0
+
+[shape]
+type=Cube
+id=2
+name=Cube
+position=0 0 0
+rotation=0 0 0
+uniformScaling=1
+scale=1
+scaleXYZ=1 1 1
+colorIndex=3
+customColor=0 0 0
+material=1 1 1 32 0.825 0 1.5
+
+[shape]
+type=Cube
+id=3
+name=Cube
+position=0 -1.1 0
+rotation=0 0 0
+uniformScaling=0
+scale=1
+scaleXYZ=9.8 1 10
+colorIndex=2
+customColor=0 0 0
+material=1 1 1 32 0.245 0 1.5
+
