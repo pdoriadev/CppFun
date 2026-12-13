@@ -603,8 +603,12 @@ bool BVH::occluded(const std::vector<RayTriangle> &tris, const Ray &ray,
   return false; // no shadows
 }
 
+
+//////////////////////////////////////////////////////////////////////////////
+// tMax - explicitly set to only go as far as the distance between surface and light.
+//      - Not overriden like in other methods. We want every surface the light passes through.
 float BVH::transmittance(const std::vector<RayTriangle> &tris, const Ray &ray,
-                         float tMin, float tMax, const Shape *ignore) const {
+                         float tMin, float const tMax, const Shape *ignore) const {
   // TODO(bvh): traverse accumulating through transparent surfaces
   // The third stopping rule. occluded() cannot answer this question: it
   // stops at the first triangle, which makes a sheet of glass shadow exactly
@@ -624,13 +628,59 @@ float BVH::transmittance(const std::vector<RayTriangle> &tris, const Ray &ray,
   // Returning 1.0f is the no-shadow checkpoint; returning
   // occluded(...) ? 0.0f : 1.0f gives you hard shadows to build on.
 
-  float allTransparency = 1.0f;
 
-  float const transparency = tris.at(0).shape->getMaterial().transparency; // 0 = opaque. 1.0 = transparent.
-  (void)tris;
-  (void)ray;
-  (void)tMin;
-  (void)tMax;
-  (void)ignore;
-  return 1.0f;
+  ///////////////////////////////////////////////////////////////////////////
+  // STACK ALLOCATION OPTIMIZATION
+  // No re-allocations after reserve.
+  std::vector<int> treeStack = {0}; // int stack. smaller than Node. Packed.
+  {
+    int depth = 0;
+    for(int nodeIndex = 0; ; ) {
+      if (nodes.at(nodeIndex).left < 0) break; // balanced tree. Don't check right.
+      ++depth;
+      nodeIndex = nodes.at(nodeIndex).left;
+    }
+    treeStack.reserve(depth+1); // adding 1 for sanity edge-case.
+  }
+
+  ///////////////////////////////////////////////////////////////////////////
+  // INTERSECT LOOP
+  float reach = 1.0f;
+  glm::vec3 const invRayDir = 1.0f / ray.direction;
+
+  while(treeStack.size() > 0) {
+    Node const node = nodes.at(treeStack.at((treeStack.size() - 1)));
+    treeStack.pop_back();
+ 
+    ///////////////////////////////////////////////////////////////////////////
+    // INTERNAL AND LEAF NODES. Box-intersect
+    bool const boxHit = node.box.intersect(ray, invRayDir, tMin, tMax);
+    if (boxHit == false) continue;
+
+    ///////////////////////////////////////////////////////////////////////////
+    // INTERNAL NODES. Push children on the stack.
+    if (node.count == 0) {
+      if (node.left > 0) treeStack.push_back(node.left);
+      if (node.right > 0) treeStack.push_back(node.right);
+      continue;
+    }
+
+    ///////////////////////////////////////////////////////////////////////////
+    // LEAF NODES. Check for tri intersects
+    for (int i = node.start; i < node.start + node.count; ++i) {
+      RayTriangle const tri = tris.at(indices.at(i));
+      if (tri.shape == ignore) continue;
+
+      float fakeOut(-1.0f); // not using out variables. faked.
+      bool triIntersect = intersectTriangle(tri, ray, tMin, tMax, 
+                                            fakeOut, fakeOut, fakeOut);
+      if (triIntersect == false) continue;
+
+      float const transparency = tri.shape->getMaterial().transparency; // 0 = opaque. 1.0 = transparent.
+      reach *= transparency; // no change for fully transparent materials
+      if (reach < 0.01f) return 0.0f;
+    }
+  }
+
+  return reach;
 }

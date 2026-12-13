@@ -93,25 +93,26 @@ glm::vec3 RayTracer::shade(const Hit& hit, const Ray& ray, int depth) const {
     switch (settings.mode) {
       case RayTraceSettings::RenderMode::Mode_RayTrace : {
  
-        Ray const lightRay (l.position + (hit.geoNormal * (float)1e-5), 
+        Ray const shadowRay (l.position + (hit.geoNormal * 0.05f),
                             lightGeoResult.direction);
 
         bool shadowed = false;
         if (settings.shadows || 
             settings.transparentShadows) {
-          shadowed = scene.occluded(lightRay, tMin, lightGeoResult.distance, hit.shape);
+          shadowed = scene.occluded(shadowRay, tMin, lightGeoResult.distance, hit.shape);
         }
 
         while (shadowed) { // while loop for convenience of break statements
           if (settings.shadows) reach = 0.0f;
           if (settings.transparentShadows == false) break; 
-          reach = scene.transmittance(lightRay, tMin, lightGeoResult.distance, hit.shape);
+          reach = scene.transmittance(shadowRay, tMin, lightGeoResult.distance, hit.shape);
           // std::cout << "shadow ray. reach = " << reach << std::endl;
 
           break;
         }
 
         while (settings.reflections) {
+
 
           break;
         }
