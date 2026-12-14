@@ -2,25 +2,25 @@ editor-scene 1
 # Editor scene file. Plain text on purpose - safe to read and diff.
 
 [scene]
-shapeCounter=3
+shapeCounter=8
 
 [camera]
-position=-3.1636238 4.236919 3.780212
-target=0 0 0
-radius=6.5
-orbit=8.550816 0.70999986
+position=-11.7338505 0.63684475 1.176106
+target=-0.76184654 -0.14126647 1.0778284
+radius=11
+orbit=9.415821 0.07079651
 
 [render]
 mode=1
 background=0.1 0.1 0.1
 width=256
 height=256
-maxDepth=4
+maxDepth=2
 samplesPerPixel=1
 shadows=0
 reflections=1
-refractions=0
-transparentShadows=0
+refractions=1
+transparentShadows=1
 shadowBias=0.001
 
 [timeline]
@@ -50,20 +50,20 @@ attenuation=1 0 0
 [shape]
 type=Cube
 id=2
-name=Cube
-position=0 0 0
+name=GreenCube
+position=0 0.3 0
 rotation=0 0 0
-uniformScaling=1
+uniformScaling=0
 scale=1
-scaleXYZ=1 1 1
+scaleXYZ=1 2 7.9
 colorIndex=3
 customColor=0 0 0
-material=1 1 1 32 0.825 0 1.5
+material=1 1 1 32 0.615 1 1.16
 
 [shape]
 type=Cube
 id=3
-name=Cube
+name=GroundCube
 position=0 -1.1 0
 rotation=0 0 0
 uniformScaling=0
@@ -72,4 +72,69 @@ scaleXYZ=9.8 1 10
 colorIndex=2
 customColor=0 0 0
 material=1 1 1 32 0.245 0 1.5
+
+[shape]
+type=Cube
+id=4
+name=Checkered
+position=0 0 -3.6
+rotation=0 0 0
+uniformScaling=0
+scale=1
+scaleXYZ=10 10 0.1
+colorIndex=30
+customColor=1 1 1
+material=1 1 1 32 1 1 1.5
+
+[shape]
+type=Pyramid
+id=5
+name=Pyramid
+position=1 0 0.9
+rotation=0 44 0
+uniformScaling=1
+scale=1
+scaleXYZ=1 1 1
+colorIndex=5
+customColor=0 0 0
+material=1 1 1 32 1 1 1.475
+
+[shape]
+type=Pyramid
+id=6
+name=Pyramid
+position=-1.2 0.2 1.3
+rotation=0 311 0
+uniformScaling=1
+scale=1
+scaleXYZ=1 1 1
+colorIndex=5
+customColor=0 0 0
+material=1 1 1 32 0 0 1.5
+
+[shape]
+type=Cube
+id=7
+name=PurpleWall
+position=5 3.4 0
+rotation=83 27 24
+uniformScaling=0
+scale=1
+scaleXYZ=10 10 0.1
+colorIndex=13
+customColor=0 0 0
+material=1 1 1 32 0.115 0 1.5
+
+[shape]
+type=Cube
+id=8
+name=BlueCube
+position=0 0 0
+rotation=42 0 0
+uniformScaling=0
+scale=1
+scaleXYZ=0.1 7.5 0.1
+colorIndex=4
+customColor=0 0 0
+material=1 1 1 32 0 0 1.5
 
