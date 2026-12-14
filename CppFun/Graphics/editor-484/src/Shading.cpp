@@ -26,6 +26,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <glm/exponential.hpp>
 #include <iostream>
 
 namespace {
@@ -91,8 +92,8 @@ glm::vec3 RayTracer::shade(const Hit& hit, const Ray& ray, int depth) const {
 
     switch (settings.mode) {
       case RayTraceSettings::RenderMode::Mode_RayTrace : {
-        Ray const shadowRay (l.position + (hit.geoNormal * 0.1f),
-                            lightGeoResult.direction);
+        Ray const shadowRay (hit.point + (hit.geoNormal * 0.01f),
+                            -lightGeoResult.direction);
 
         bool shadowed = false;
         if (settings.shadows || 
@@ -101,7 +102,7 @@ glm::vec3 RayTracer::shade(const Hit& hit, const Ray& ray, int depth) const {
         }
 
         while (shadowed) { // while loop for convenience of break statements
-          if (settings.shadows) reach = 0.0f;
+          reach = 0.0f;
           if (settings.transparentShadows == false) break; 
           reach = scene.transmittance(shadowRay, tMin, lightGeoResult.distance, hit.shape);
 
@@ -140,26 +141,81 @@ glm::vec3 RayTracer::shade(const Hit& hit, const Ray& ray, int depth) const {
     if (depth >= settings.maxDepth) break;
     // std::cout << "not met max depth. depth = " << depth << "." << std::endl;
 
+    if (settings.reflections == false && settings.refractions == false) break;
+
+    float n1IOR = 1.0f;
+    float n2IOR = hit.shape->getIndexOfRefraction();
+    float dotRayNormal = glm::dot(ray.direction, hit.geoNormal);
+    glm::vec3 normal = hit.geoNormal;
+
+    // keeps cos(theta) positive. Consistent for internal reflections.
+    bool outside;
+    if (dotRayNormal < 0) {
+      // outside the surface
+      outside = false;
+      dotRayNormal *= -1.0f;
+    }
+    else {
+      // inside the surface
+      outside = false;
+      normal *= -1.0f;
+      std::swap(n1IOR, n2IOR);
+    }
+
+    dotRayNormal = glm::max(dotRayNormal, -dotRayNormal);
+    float kReflect;
+   
+    if      (settings.reflections == false && settings.refractions == true)   kReflect = 0.0f;
+    else if (settings.reflections == true  && settings.refractions == false)  kReflect = 1.0f;
+    else if (settings.reflections == true  && settings.refractions == true) {
+      // fresnel to determine how much reflection
+      kReflect = schlick(dotRayNormal, n1IOR, n2IOR);
+    }
+
+    glm::vec3 const bias = hit.geoNormal * 0.05f;
+
+    glm::vec3 refract_color (0.0f);
+    while (settings.refractions) {
+      if (kReflect > 0.99f) break; // TOTAL REFLECTION
+
+      float const refractionRatio = n1IOR / n2IOR;
+      float const squareRootComponent = 1.0f - refractionRatio*refractionRatio * (1.0f - dotRayNormal*dotRayNormal);
+      if (squareRootComponent < 0.0f) {
+        kReflect = 1.0f;
+        break; // TOTAL INTERNAL REFLECTION
+      }
+
+      glm::vec3 const refractedOrigin = outside ? hit.point - bias : hit.point + bias; // ??? This might be wrong with the ray direction.
+      glm::vec3 const refractedDir = refractionRatio * ray.direction
+                              + hit.geoNormal * (refractionRatio * dotRayNormal - glm::sqrt(squareRootComponent));
+      Ray const refractRay = Ray(refractedOrigin, refractedDir);
+      Hit hitOut;
+      scene.intersect(refractRay, 1e-6, 1e+31, hitOut);
+      if (hitOut.hit == false) break;
+
+      refract_color = (1.0f - kReflect) * shade(hitOut, refractRay, depth + 1);
+
+      break;
+    }
+ 
+    glm::vec3 reflect_color (0.0f);
     while (settings.reflections) {
-      // calculate reflected direction. 
-      // cast recursive ray in the reflected direction. Multiply it by hit surface materials' reflectivity. Add it to the final color.
-      glm::vec3 reflectDir = ray.direction - 2 * glm::dot(ray.direction, hit.geoNormal) * hit.geoNormal;
+      if (kReflect < 0.01f) break; // NO REFLECTION
+
+      glm::vec3 const reflectDir = ray.direction + 2 * dotRayNormal * hit.geoNormal;
+      glm::vec3 const reflectOrigin = outside ? hit.point + bias : hit.point - bias;
+      Ray const rRay = Ray(reflectOrigin, reflectDir);
       Hit rHit;
-      Ray rRay = Ray(hit.point + hit.geoNormal * 0.05f, reflectDir);
       scene.intersect(rRay, 1e-6, 1e+31, rHit);
       if (rHit.hit == false) break;
 
-      glm::vec3 colorToAdd = hit.shape->getMaterial().reflectivity * shade(rHit, rRay, depth + 1);
+      reflect_color = kReflect * hit.shape->getMaterial().reflectivity * shade(rHit, rRay, depth + 1);
       // std::cout << "reflection hit. color to add = " << colorToAdd.r << ", " << colorToAdd.g << ", " << colorToAdd.b << std::endl;
-      color += colorToAdd;
 
       break;
     }
 
-    while (settings.refractions) {
-
-      break;
-    }
+    color += reflect_color + refract_color;
 
     break;
   }

@@ -556,9 +556,8 @@ bool BVH::occluded(const std::vector<RayTriangle> &tris, const Ray &ray,
   glm::vec3 const invRay = 1.0f / ray.direction;
   float current_t_max = tMax;
 
-  Node node;
   while(treeStack.size() > 0) {
-    node = treeStack.at(treeStack.size() - 1);
+    Node node = treeStack.at(treeStack.size() - 1);
     treeStack.pop_back();
 
     ////////////////////////////////////////////////////////////////

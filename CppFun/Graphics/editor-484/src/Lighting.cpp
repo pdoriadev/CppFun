@@ -38,7 +38,7 @@ LightGeometry lightGeometry(const SceneLightSample& light, const glm::vec3& poin
 
     // directional
     if (light.type == 1) {
-        g.direction = -1.0f * glm::normalize(light.direction);
+        g.direction = glm::normalize(light.direction);
         g.distance = glm::length(1e+31);
         g.attenuation = 1.0f;
 
